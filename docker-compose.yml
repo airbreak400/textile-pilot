@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: textilepilot
+      POSTGRES_USER: textilepilot
+      POSTGRES_PASSWORD: textilepilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U textilepilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build: ./backend
+    volumes:
+      - ./backend:/app
+    environment:
+      POSTGRES_DB: textilepilot
+      POSTGRES_USER: textilepilot
+      POSTGRES_PASSWORD: textilepilot
+      POSTGRES_HOST: db
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+      - "5173:80"
+
+volumes:
+  pgdata:
