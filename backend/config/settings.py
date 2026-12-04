@@ -11,6 +11,7 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = ["*"]
+CSRF_TRUSTED_ORIGINS = ["https://*.up.railway.app"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -56,15 +57,15 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-if os.environ.get("POSTGRES_DB"):
+if os.environ.get("POSTGRES_DB") or os.environ.get("PGDATABASE"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("POSTGRES_DB", "textilepilot"),
-            "USER": os.environ.get("POSTGRES_USER", "textilepilot"),
-            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "textilepilot"),
-            "HOST": os.environ.get("POSTGRES_HOST", "db"),
-            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            "NAME": os.environ.get("POSTGRES_DB") or os.environ.get("PGDATABASE", "textilepilot"),
+            "USER": os.environ.get("POSTGRES_USER") or os.environ.get("PGUSER", "textilepilot"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD") or os.environ.get("PGPASSWORD", "textilepilot"),
+            "HOST": os.environ.get("POSTGRES_HOST") or os.environ.get("PGHOST", "db"),
+            "PORT": os.environ.get("POSTGRES_PORT") or os.environ.get("PGPORT", "5432"),
         }
     }
 else:
