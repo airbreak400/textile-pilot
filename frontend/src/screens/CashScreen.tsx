@@ -1,202 +1,292 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Plus, Sparkles, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type ColumnDef } from '@tanstack/react-table';
+import { format } from 'date-fns';
+import { AlertCircle, CheckCircle2, Plus } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { toast } from 'sonner';
+import { z } from 'zod';
 import { api } from '../api';
+import { DataTable } from '../components/data-table/DataTable';
+import { AICommandPanel, NumberTicker, SpotlightCard } from '../components/ui/magic';
+import {
+  Badge,
+  Button,
+  Input,
+  ModalDialog,
+  SelectField,
+} from '../components/ui/primitives';
+import { useAppPreferences } from '../context/AppPreferencesContext';
 import { pickLang, t } from '../i18n';
-import type { CashResponse, Lang } from '../types';
+import { formatShortDate, formatUsd } from '../lib/utils';
+import type { CashResponse } from '../types';
 
-interface Props {
-  lang: Lang;
-  refreshKey: number;
-  onSelectOrder: (orderId: number) => void;
-  onDataMutated: () => void;
-}
+const paymentSchema = z.object({
+  order: z.coerce.number().min(1),
+  amount: z.coerce.number().positive('Enter positive USD amount'),
+  label: z.string().min(2),
+  due_date: z.string().min(10),
+  paid_today: z.boolean(),
+});
+type PaymentFormValues = z.infer<typeof paymentSchema>;
 
-export function CashScreen({ lang, refreshKey, onSelectOrder, onDataMutated }: Props) {
-  const [data, setData] = useState<CashResponse | null>(null);
+type CashOrderRow = CashResponse['orders'][number];
+
+export function CashScreen() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { lang } = useAppPreferences();
   const [showPayModal, setShowPayModal] = useState(false);
-  const [payForm, setPayForm] = useState({
-    order: '',
-    amount: '3500',
-    label: 'Milestone Payment',
-    due_date: new Date().toISOString().slice(0, 10),
-    paid_today: true,
+
+  const cashQuery = useQuery({
+    queryKey: ['cash'],
+    queryFn: () => api.getCash(),
   });
 
-  const load = async () => {
-    const res = await api.getCash();
-    setData(res);
-    if (!payForm.order && res.orders[0]) {
-      setPayForm((f) => ({ ...f, order: String(res.orders[0].order_id) }));
-    }
-  };
+  const { register, handleSubmit, reset } = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentSchema) as any,
+    defaultValues: {
+      order: 1,
+      amount: 4200,
+      label: 'Export Milestone Invoice',
+      due_date: format(new Date(), 'yyyy-MM-dd'),
+      paid_today: true,
+    },
+  });
 
-  useEffect(() => {
-    load();
-  }, [refreshKey]);
+  const markPaidMutation = useMutation({
+    mutationFn: (paymentId: number) =>
+      api.updatePayment(paymentId, { paid_date: format(new Date(), 'yyyy-MM-dd') }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cash'] });
+      queryClient.invalidateQueries({ queryKey: ['digest'] });
+      toast.success('Overdue invoice reconciled & marked paid');
+    },
+  });
 
-  const handleMarkOverduePaid = async (paymentId: number) => {
-    await api.updatePayment(paymentId, {
-      paid_date: new Date().toISOString().slice(0, 10),
-    });
-    onDataMutated();
-    load();
-  };
+  const createPaymentMutation = useMutation({
+    mutationFn: (vals: PaymentFormValues) =>
+      api.createPayment({
+        order: vals.order,
+        amount: vals.amount,
+        label: vals.label,
+        due_date: vals.due_date,
+        paid_date: vals.paid_today ? format(new Date(), 'yyyy-MM-dd') : null,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cash'] });
+      queryClient.invalidateQueries({ queryKey: ['digest'] });
+      toast.success('Payment recorded');
+      reset();
+      setShowPayModal(false);
+    },
+  });
 
-  const handleCreatePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const today = new Date().toISOString().slice(0, 10);
-    await api.createPayment({
-      order: Number(payForm.order),
-      amount: Number(payForm.amount),
-      label: payForm.label,
-      due_date: payForm.due_date,
-      paid_date: payForm.paid_today ? today : null,
-    });
-    setShowPayModal(false);
-    onDataMutated();
-    load();
-  };
+  const orderColumns = useMemo<ColumnDef<CashOrderRow>[]>(
+    () => [
+      {
+        accessorKey: 'order_number',
+        header: 'Order',
+        cell: ({ row }) => (
+          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+            {row.original.order_number}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'client_name',
+        header: 'Buyer',
+        cell: ({ row }) => (
+          <div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">
+              {row.original.client_name}
+            </div>
+            <div className="text-[11px] text-slate-400">{row.original.product_name}</div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'revenue',
+        header: 'Revenue',
+        cell: ({ row }) => <span className="font-mono">{formatUsd(row.original.revenue)}</span>,
+      },
+      {
+        accessorKey: 'estimated_cost',
+        header: 'Est. Cost',
+        cell: ({ row }) => (
+          <span className="font-mono text-slate-500">{formatUsd(row.original.estimated_cost)}</span>
+        ),
+      },
+      {
+        accessorKey: 'margin_pct',
+        header: 'Gross Margin',
+        cell: ({ row }) => (
+          <Badge variant={row.original.margin_pct >= 22 ? 'emerald' : 'amber'}>
+            {formatUsd(row.original.margin)} ({row.original.margin_pct}%)
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'payment_status',
+        header: 'Payment',
+        cell: ({ row }) => {
+          const st = row.original.payment_status;
+          const v =
+            st === 'paid'
+              ? 'emerald'
+              : st === 'overdue'
+              ? 'rose'
+              : st === 'partial'
+              ? 'amber'
+              : 'default';
+          return <Badge variant={v}>{st.toUpperCase()}</Badge>;
+        },
+      },
+    ],
+    []
+  );
 
-  if (!data) {
-    return <div className="h-64 rounded-2xl bg-slate-200/60 animate-pulse" />;
+  if (cashQuery.isLoading || !cashQuery.data) {
+    return <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />;
   }
 
-  const maxBucket = Math.max(
-    1000,
-    ...data.cashflow_30d_chart.flatMap((b) => [b.inflow, b.outflow])
-  );
+  const data = cashQuery.data;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">{t(lang, 'cashTitle')}</h2>
-          <p className="text-sm text-slate-500">{t(lang, 'cashSub')}</p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            {t(lang, 'cashTitle')}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Working capital exposure, overdue export receivables & order-level unit economics
+          </p>
         </div>
-        <button
-          onClick={() => setShowPayModal(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
+        <Button variant="primary" onClick={() => setShowPayModal(true)}>
+          <Plus className="w-3.5 h-3.5" />
           {t(lang, 'recordPayment')}
-        </button>
+        </Button>
       </div>
 
-      {/* AI One-Sentence CFO Risk Summary */}
-      <div className="rounded-2xl bg-slate-900 text-white p-4 flex items-start gap-3">
-        <Sparkles className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-        <div className="text-sm leading-relaxed">
-          <span className="font-bold text-amber-300 mr-2">AI Cash Risk Brief:</span>
-          {pickLang(lang, {
-            en: data.ai_summary.en,
-            uz: data.ai_summary.uz,
-            ru: data.ai_summary.ru,
-          })}
-        </div>
-      </div>
-
-      {/* 4 Cash Summary Cards */}
+      {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <div className="text-xs text-slate-500 font-semibold">{t(lang, 'inflow30d')}</div>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">
-            +${data.summary.inflow_30d.toLocaleString()}
+        <SpotlightCard>
+          <div className="text-xs text-slate-500">{t(lang, 'inflow30d')}</div>
+          <div className="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+            <NumberTicker value={data.summary.inflow_30d} prefix="+$" />
           </div>
-        </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <div className="text-xs text-slate-500 font-semibold">{t(lang, 'outflow30d')}</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            -${data.summary.outflow_30d.toLocaleString()}
+        </SpotlightCard>
+        <SpotlightCard>
+          <div className="text-xs text-slate-500">{t(lang, 'outflow30d')}</div>
+          <div className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
+            <NumberTicker value={data.summary.outflow_30d} prefix="-$" />
           </div>
-        </div>
-        <div className="rounded-2xl bg-white border border-rose-200 p-4">
-          <div className="text-xs text-rose-600 font-semibold">{t(lang, 'overdueReceivables')}</div>
-          <div className="text-2xl font-bold text-rose-600 mt-1">
-            ${data.summary.overdue_receivables.toLocaleString()}
+        </SpotlightCard>
+        <SpotlightCard>
+          <div className="text-xs text-slate-500">{t(lang, 'overdueReceivables')}</div>
+          <div
+            className={`mt-1 text-2xl font-extrabold ${
+              data.summary.overdue_receivables > 0
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-slate-900 dark:text-white'
+            }`}
+          >
+            <NumberTicker value={data.summary.overdue_receivables} prefix="$" />
           </div>
-        </div>
-        <div className="rounded-2xl bg-white border border-amber-200 p-4">
-          <div className="text-xs text-amber-700 font-semibold">{t(lang, 'cashTiedUp')}</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            ${data.summary.cash_tied_up.toLocaleString()}
+        </SpotlightCard>
+        <SpotlightCard>
+          <div className="text-xs text-slate-500">{t(lang, 'cashTiedUp')}</div>
+          <div className="mt-1 text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
+            <NumberTicker value={data.summary.cash_tied_up} prefix="$" />
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
-      {/* Overdue Invoices Action Box + 30-Day Cashflow Chart */}
+      {/* Overdue Invoices + AI Brief */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-6 rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900">30-Day Cash Inflow vs Production Outflow</h3>
-          <div className="grid grid-cols-3 gap-4 pt-2 items-end h-48">
-            {data.cashflow_30d_chart.map((b, idx) => {
-              const inH = Math.max(8, Math.round((b.inflow / maxBucket) * 140));
-              const outH = Math.max(8, Math.round((b.outflow / maxBucket) * 140));
-              return (
-                <div key={idx} className="flex flex-col items-center gap-2">
-                  <div className="flex items-end gap-2 h-36">
-                    <div className="flex flex-col items-center">
-                      <span className="text-[10px] font-bold text-emerald-700 mb-1">
-                        ${Math.round(b.inflow / 1000)}k
-                      </span>
-                      <div
-                        style={{ height: `${inH}px` }}
-                        className="w-8 rounded-t-lg bg-emerald-500 transition-all"
-                      />
-                    </div>
-                    <div className="flex flex-col items-center">
-                      <span className="text-[10px] font-bold text-slate-600 mb-1">
-                        ${Math.round(b.outflow / 1000)}k
-                      </span>
-                      <div
-                        style={{ height: `${outH}px` }}
-                        className="w-8 rounded-t-lg bg-slate-700 transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600">
-                    {pickLang(lang, {
-                      en: b.label,
-                      uz: b.label_uz,
-                      ru: b.label_ru,
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="lg:col-span-7">
+          <SpotlightCard className="h-full space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              30-Day Weekly Cashflow Forecast (Recharts)
+            </h3>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={data.cashflow_30d_chart}
+                  margin={{ top: 8, right: 8, left: -14, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: '1px solid rgba(148,163,184,0.25)',
+                      background: '#0f172a',
+                      color: '#f8fafc',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="inflow" name="Inflow ($)" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="outflow" name="Outflow ($)" fill="#64748b" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </SpotlightCard>
         </div>
 
-        <div className="lg:col-span-6 rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600" />
-            {t(lang, 'overdueReceivables')} ({data.overdue_invoices.length})
-          </h3>
-          {data.overdue_invoices.length === 0 ? (
-            <div className="rounded-xl bg-emerald-50 p-4 text-xs text-emerald-800 font-medium flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              All buyer invoices are current. Zero overdue receivables.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
+        <div className="lg:col-span-5 space-y-4">
+          <AICommandPanel title="Executive Cash & Margin Advisory" badge="AI WORKING CAPITAL">
+            {pickLang(lang, {
+              en: data.ai_summary.en,
+              uz: data.ai_summary.uz,
+              ru: data.ai_summary.ru,
+            })}
+          </AICommandPanel>
+
+          {data.overdue_invoices.length > 0 && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-500/30 dark:bg-rose-950/20 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-rose-600 dark:text-rose-400">
+                <AlertCircle className="w-4 h-4" />
+                Overdue Invoices ({data.overdue_invoices.length})
+              </div>
               {data.overdue_invoices.map((inv) => (
                 <div
                   key={inv.payment_id}
-                  className="rounded-xl bg-rose-50/70 border border-rose-200 p-3.5 flex items-center justify-between gap-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 border border-rose-100 dark:bg-[#0D1324] dark:border-slate-800"
                 >
                   <div>
-                    <div className="font-bold text-sm text-slate-900">
-                      {inv.client_name} • ${inv.amount.toLocaleString()}
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      {inv.client_name} · {formatUsd(inv.amount)}
                     </div>
-                    <div className="text-xs text-rose-700">
-                      {inv.order_number} • Due {inv.due_date} ({inv.days_overdue} days overdue)
+                    <div className="text-[11px] text-rose-500">
+                      {inv.order_number} · {inv.days_overdue}d overdue (due{' '}
+                      {formatShortDate(inv.due_date)})
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleMarkOverduePaid(inv.payment_id)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0"
+                  <Button
+                    size="sm"
+                    variant="emerald"
+                    onClick={() => markPaidMutation.mutate(inv.payment_id)}
+                    disabled={markPaidMutation.isPending}
                   >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
                     {t(lang, 'markPaidToday')}
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -204,134 +294,64 @@ export function CashScreen({ lang, refreshKey, onSelectOrder, onDataMutated }: P
         </div>
       </div>
 
-      {/* Per-Order Margin & Cost Table */}
-      <div className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-            <tr>
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">{t(lang, 'client')}</th>
-              <th className="px-4 py-3">Revenue</th>
-              <th className="px-4 py-3">Est. Cost (Mat + Labor)</th>
-              <th className="px-4 py-3">Gross Margin</th>
-              <th className="px-4 py-3">Payment Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data.orders.map((o) => (
-              <tr
-                key={o.order_id}
-                onClick={() => onSelectOrder(o.order_id)}
-                className="hover:bg-slate-50 cursor-pointer"
-              >
-                <td className="px-4 py-3 font-semibold text-slate-900">{o.order_number}</td>
-                <td className="px-4 py-3 text-slate-700">{o.client_name}</td>
-                <td className="px-4 py-3 font-semibold">${o.revenue.toLocaleString()}</td>
-                <td className="px-4 py-3 text-xs text-slate-600">
-                  <strong className="text-slate-800">${o.estimated_cost.toLocaleString()}</strong>{' '}
-                  (${o.material_cost.toLocaleString()} mat + ${o.labor_cost.toLocaleString()} labor)
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`font-bold ${
-                      o.margin_pct >= 20 ? 'text-emerald-600' : 'text-amber-600'
-                    }`}
-                  >
-                    ${o.margin.toLocaleString()} ({o.margin_pct}%)
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                      o.payment_status === 'paid'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : o.payment_status === 'overdue'
-                          ? 'bg-rose-100 text-rose-700'
-                          : o.payment_status === 'partial'
-                            ? 'bg-indigo-100 text-indigo-700'
-                            : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {o.payment_status.toUpperCase()} (${o.paid_amount.toLocaleString()} paid)
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Order Unit Economics DataTable */}
+      <DataTable
+        data={data.orders}
+        columns={orderColumns}
+        fuseKeys={['order_number', 'client_name', 'product_name', 'payment_status']}
+        searchPlaceholder="Search order margin, client, or payment status..."
+        onRowClick={(row) => navigate(`/orders/${row.order_id}`)}
+      />
 
-      {showPayModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">{t(lang, 'recordPayment')}</h3>
-              <button onClick={() => setShowPayModal(false)} className="text-slate-400 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreatePayment} className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Order</label>
-                <select
-                  value={payForm.order}
-                  onChange={(e) => setPayForm({ ...payForm, order: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                >
-                  {data.orders.map((o) => (
-                    <option key={o.order_id} value={o.order_id}>
-                      {o.order_number} ({o.client_name})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Amount ($)</label>
-                  <input
-                    type="number"
-                    value={payForm.amount}
-                    onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
-                  <input
-                    type="date"
-                    value={payForm.due_date}
-                    onChange={(e) => setPayForm({ ...payForm, due_date: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 text-xs text-slate-700 pt-1">
-                <input
-                  type="checkbox"
-                  checked={payForm.paid_today}
-                  onChange={(e) => setPayForm({ ...payForm, paid_today: e.target.checked })}
-                />
-                Received today (mark paid immediately)
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPayModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer"
-                >
-                  Save Payment
-                </button>
-              </div>
-            </form>
+      {/* Record Payment Modal */}
+      <ModalDialog
+        open={showPayModal}
+        onOpenChange={setShowPayModal}
+        title={t(lang, 'recordPayment')}
+        description="Log buyer deposit or dispatch balance against an active order."
+      >
+        <form
+          onSubmit={handleSubmit((vals) => createPaymentMutation.mutate(vals))}
+          className="space-y-3.5 text-xs"
+        >
+          <div>
+            <label className="block font-semibold mb-1">Order</label>
+            <SelectField {...register('order')}>
+              {data.orders.map((o) => (
+                <option key={o.order_id} value={o.order_id}>
+                  {o.order_number} — {o.client_name}
+                </option>
+              ))}
+            </SelectField>
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Amount (USD)</label>
+              <Input type="number" step="0.01" {...register('amount')} />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Due Date</label>
+              <Input type="date" {...register('due_date')} />
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Invoice Label</label>
+            <Input {...register('label')} />
+          </div>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" {...register('paid_today')} className="rounded" />
+            <span>Received in bank account today</span>
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowPayModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={createPaymentMutation.isPending}>
+              Save Payment
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

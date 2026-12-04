@@ -1,504 +1,495 @@
-import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  MapPin,
-  Plus,
-  Sparkles,
-  Zap,
-  X,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Fuse from 'fuse.js';
+import { MapPin, Plus, Search, Sparkles, Zap } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { z } from 'zod';
 import { api } from '../api';
+import { SupplyChainMap } from '../components/maps/SupplyChainMap';
+import { MediaStudioUploader } from '../components/media/MediaStudioUploader';
+import { EmblaCardCarousel } from '../components/media/ProductCarousels';
+import { BorderBeam, SpotlightCard } from '../components/ui/magic';
+import {
+  Badge,
+  Button,
+  Input,
+  ModalDialog,
+  PillTabs,
+  SelectField,
+} from '../components/ui/primitives';
+import { useAppPreferences } from '../context/AppPreferencesContext';
 import { pickLang, t } from '../i18n';
-import type { ExchangeMatchesResponse, Lang, Listing } from '../types';
+import { formatUsd } from '../lib/utils';
+import type { Listing } from '../types';
 
-interface Props {
-  lang: Lang;
-  refreshKey: number;
-  onSelectOrder: (orderId: number) => void;
-  onDataMutated: () => void;
-}
+const listingSchema = z.object({
+  kind: z.enum(['material', 'remnant', 'capacity']),
+  item_name: z.string().min(3, 'Enter item or machine line name'),
+  color: z.string().optional(),
+  grade: z.string().min(1),
+  qty: z.coerce.number().positive(),
+  unit: z.string().min(1),
+  price: z.coerce.number().positive(),
+  location: z.string().min(2),
+  description: z.string().min(4),
+});
+type ListingFormValues = z.infer<typeof listingSchema>;
 
-export function ExchangeScreen({ lang, refreshKey, onSelectOrder, onDataMutated }: Props) {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [matches, setMatches] = useState<ExchangeMatchesResponse | null>(null);
-  const [kindFilter, setKindFilter] = useState('');
-  const [regionFilter, setRegionFilter] = useState('');
+export function ExchangeScreen() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { lang, factory } = useAppPreferences();
+
+  const [kindTab, setKindTab] = useState<'all' | 'material' | 'remnant' | 'capacity'>('all');
   const [search, setSearch] = useState('');
-
   const [showPublish, setShowPublish] = useState(false);
-  const [requestTarget, setRequestTarget] = useState<Listing | null>(null);
-  const [reqQty, setReqQty] = useState('');
-  const [reqMsg, setReqMsg] = useState('Ready for pickup today from Namangan.');
-  const [toast, setToast] = useState('');
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
+  const [reserveTarget, setReserveTarget] = useState<Listing | null>(null);
+  const [reserveQty, setReserveQty] = useState('');
+  const [reserveMsg, setReserveMsg] = useState('Same-day truck pickup from Namangan.');
 
-  const [pubForm, setPubForm] = useState({
-    kind: 'remnant' as Listing['kind'],
-    item_name: 'Combed Cotton Interlock Roll Ends 30/1',
-    color: 'Ecru / Navy',
-    grade: 'Grade A-',
-    qty: '220',
-    unit: 'kg',
-    price: '3.10',
-    location: 'Namangan Industrial Zone',
-    description: 'Clean leftover rolls from EU export batch.',
+  const listingsQuery = useQuery({
+    queryKey: ['listings'],
+    queryFn: () => api.getListings(),
   });
 
-  const load = async () => {
-    const [lst, mt] = await Promise.all([
-      api.getListings({ kind: kindFilter, region: regionFilter, search }),
-      api.getExchangeMatches(),
-    ]);
-    setListings(lst);
-    setMatches(mt);
-  };
+  const matchesQuery = useQuery({
+    queryKey: ['exchange-matches'],
+    queryFn: () => api.getExchangeMatches(),
+  });
 
-  useEffect(() => {
-    load();
-  }, [refreshKey, kindFilter, regionFilter]);
+  const { register, handleSubmit, reset } = useForm<ListingFormValues>({
+    resolver: zodResolver(listingSchema) as any,
+    defaultValues: {
+      kind: 'remnant',
+      item_name: 'Combed Cotton Interlock Roll Ends 30/1',
+      color: 'Navy & Ecru',
+      grade: 'Grade A-',
+      qty: 220,
+      unit: 'kg',
+      price: 3.1,
+      location: 'Namangan Industrial Zone',
+      description: 'Clean export leftover rolls inspected on light table.',
+    },
+  });
 
-  const handlePublish = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await api.createListing({
-      ...pubForm,
-      qty: Number(pubForm.qty),
-      price: Number(pubForm.price),
-      status: 'open',
+  const publishMutation = useMutation({
+    mutationFn: (vals: ListingFormValues) =>
+      api.createListing({
+        ...vals,
+        photos: uploadedPhotos,
+        latitude: factory?.latitude ?? 40.9983,
+        longitude: factory?.longitude ?? 71.6726,
+        status: 'open',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['listings'] });
+      queryClient.invalidateQueries({ queryKey: ['exchange-matches'] });
+      toast.success('Published B2B Exchange listing');
+      setShowPublish(false);
+      setUploadedPhotos([]);
+      reset();
+    },
+  });
+
+  const reserveMutation = useMutation({
+    mutationFn: ({
+      listingId,
+      qty,
+      message,
+      apply_to_order,
+    }: {
+      listingId: number;
+      qty: number;
+      message: string;
+      apply_to_order?: number;
+    }) => api.requestListing(listingId, { qty, message, apply_to_order }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['listings'] });
+      queryClient.invalidateQueries({ queryKey: ['exchange-matches'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['digest'] });
+      toast.success('Lot reserved & supplier notified');
+      setReserveTarget(null);
+    },
+  });
+
+  const filteredListings = useMemo(() => {
+    let base = listingsQuery.data || [];
+    if (kindTab !== 'all') {
+      base = base.filter((l) => l.kind === kindTab);
+    }
+    if (!search.trim()) return base;
+    const fuse = new Fuse(base, {
+      keys: ['item_name', 'color', 'factory_name', 'location', 'description'],
+      threshold: 0.34,
     });
-    setShowPublish(false);
-    setToast(
-      pickLang(lang, {
-        en: 'Listing published to Exchange!',
-        uz: "E'lon Birjaga joylandi!",
-        ru: 'Лот опубликован на Бирже!',
-      })
-    );
-    onDataMutated();
-    load();
-  };
+    return fuse.search(search.trim()).map((r) => r.item);
+  }, [listingsQuery.data, kindTab, search]);
 
-  const handlePostIdleSuggestion = async (sug: ExchangeMatchesResponse['idle_capacity_suggestions'][0]) => {
-    await api.createListing({
-      kind: 'capacity',
-      item_name: `${sug.skill_label_en} Spare Line Capacity`,
-      grade: 'OEKO-TEX / ISO 9001',
-      qty: sug.recommended_post_hours,
-      unit: 'hours',
-      price: sug.suggested_hourly_rate,
-      location: 'Namangan',
-      description: `AI-detected spare slot (${sug.idle_hours}h open this week).`,
-      status: 'open',
-    });
-    setToast(
-      pickLang(lang, {
-        en: `Published ${sug.recommended_post_hours}h spare capacity listing!`,
-        uz: `Bo'sh ${sug.recommended_post_hours} soat quvvat Birjaga chiqarildi!`,
-        ru: `Опубликовано ${sug.recommended_post_hours} ч свободной мощности!`,
-      })
-    );
-    onDataMutated();
-    load();
-  };
+  const mapPoints = useMemo(
+    () =>
+      filteredListings.map((lst) => ({
+        id: lst.id,
+        title: `${lst.factory_name} (${lst.distance_km} km)`,
+        subtitle: `${lst.qty} ${lst.unit} · ${lst.item_name}`,
+        badge: `${formatUsd(lst.price)}/${lst.unit} · ${lst.status.toUpperCase()}`,
+        latitude: lst.latitude || 41.0011,
+        longitude: lst.longitude || 71.2378,
+        tone:
+          lst.status === 'reserved'
+            ? ('amber' as const)
+            : lst.kind === 'capacity'
+            ? ('indigo' as const)
+            : ('emerald' as const),
+        onSelect: () => {
+          setReserveTarget(lst);
+          setReserveQty(String(lst.qty));
+        },
+      })),
+    [filteredListings]
+  );
 
-  const handleSendRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!requestTarget) return;
-    await api.requestListing(requestTarget.id, {
-      qty: Number(reqQty || requestTarget.qty),
-      message: reqMsg,
-    });
-    setRequestTarget(null);
-    setToast(
-      pickLang(lang, {
-        en: 'Request sent. Listing is now reserved.',
-        uz: "So'rov yuborildi. E'lon band qilindi.",
-        ru: 'Заявка отправлена. Лот переведен в статус «Бронь».',
-      })
-    );
-    onDataMutated();
-    load();
-  };
-
-  const handleStatusCycle = async (lst: Listing, nextStatus: Listing['status']) => {
-    await api.updateListing(lst.id, { status: nextStatus });
-    onDataMutated();
-    load();
-  };
+  const matches = matchesQuery.data;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">{t(lang, 'exchangeTitle')}</h2>
-          <p className="text-sm text-slate-500">{t(lang, 'exchangeSub')}</p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            {t(lang, 'exchangeTitle')}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Fergana Valley inter-factory yarn, remnant & spare line marketplace · MapLibre GL
+          </p>
         </div>
-        <button
-          onClick={() => setShowPublish(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
+        <Button variant="primary" onClick={() => setShowPublish(true)}>
+          <Plus className="w-3.5 h-3.5" />
           {t(lang, 'publishListing')}
-        </button>
+        </Button>
       </div>
 
-      {toast && (
-        <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-3.5 text-xs font-semibold text-emerald-900 flex items-center justify-between">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {toast}
-          </span>
-          <button onClick={() => setToast('')} className="text-emerald-700 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
+      {/* Interactive MapLibre Supply Network Map + AI Matches */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <SupplyChainMap
+            origin={{
+              title: factory?.name || 'Nurafshon Trikotaj HQ',
+              subtitle: 'Namangan Industrial Zone',
+              latitude: factory?.latitude || 40.9983,
+              longitude: factory?.longitude || 71.6726,
+            }}
+            points={mapPoints}
+            heightClass="h-[340px]"
+          />
         </div>
-      )}
 
-      {/* AI Matchmaking Section: Material Shortage Matches + Idle Capacity Monetization */}
-      {matches && (matches.material_matches.length > 0 || matches.idle_capacity_suggestions.length > 0) && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {matches.material_matches.map((mm) => {
-            const top = mm.candidates[0];
-            if (!top) return null;
-            return (
-              <div
-                key={mm.order_id}
-                className="rounded-2xl bg-slate-900 text-white p-5 space-y-3 border border-slate-800"
-              >
+        <div className="lg:col-span-5 space-y-3">
+          {/* Active Shortage Match Card */}
+          {matches?.material_matches?.map((grp) => (
+            <div
+              key={grp.order_id}
+              className="relative overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 dark:border-indigo-500/30 dark:bg-indigo-950/20 space-y-2.5"
+            >
+              <BorderBeam />
+              <div className="relative z-10 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                    <Sparkles className="w-4 h-4" /> AI Shortage Match ({top.match_score}%)
-                  </span>
+                  <Badge variant="rose">Shortage on {grp.order_number}</Badge>
                   <button
-                    onClick={() => onSelectOrder(mm.order_id)}
-                    className="text-xs text-sky-400 hover:underline cursor-pointer"
+                    onClick={() => navigate(`/orders/${grp.order_id}`)}
+                    className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer dark:text-indigo-400"
                   >
-                    Open {mm.order_number} →
+                    Inspect Order →
                   </button>
                 </div>
-                <div className="text-sm font-bold">
-                  {top.item_name} ({top.color}), {top.available_qty} {top.unit} at ${top.unit_price}/{top.unit}
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  Need {grp.shortage.shortage_qty} {grp.shortage.unit} {grp.shortage.color}{' '}
+                  {grp.shortage.material_type}
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {pickLang(lang, {
-                    en: top.reason_en,
-                    uz: top.reason_uz,
-                    ru: top.reason_ru,
-                  })}
-                </p>
-                <button
-                  onClick={() => onSelectOrder(mm.order_id)}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  Inspect & Unblock {mm.order_number}
-                </button>
+                {grp.candidates.slice(0, 1).map((cand) => (
+                  <div
+                    key={cand.listing_id}
+                    className="rounded-xl bg-white p-3 border border-slate-200 dark:bg-[#0D1324] dark:border-slate-800 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold">{cand.seller_factory}</span>
+                      <span className="text-emerald-600 font-semibold">{cand.distance_km} km</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="emerald"
+                      className="w-full"
+                      onClick={() =>
+                        reserveMutation.mutate({
+                          listingId: cand.listing_id,
+                          qty: cand.recommended_qty,
+                          message: `Auto-match fill for ${grp.order_number}`,
+                          apply_to_order: grp.order_id,
+                        })
+                      }
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      Reserve {cand.recommended_qty} {cand.unit} & Unblock {grp.order_number}
+                    </Button>
+                  </div>
+                ))}
               </div>
-            );
-          })}
-
-          {matches.idle_capacity_suggestions.map((ic, idx) => (
-            <div
-              key={idx}
-              className="rounded-2xl bg-indigo-950 text-white p-5 space-y-3 border border-indigo-800"
-            >
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                  <Zap className="w-4 h-4" /> Idle Capacity Monetization
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-900 text-indigo-200">
-                  +${ic.potential_revenue_usd} est.
-                </span>
-              </div>
-              <div className="text-sm font-bold">
-                {pickLang(lang, {
-                  en: ic.skill_label_en,
-                  uz: ic.skill_label_uz,
-                  ru: ic.skill_label_ru,
-                })}{' '}
-                ({ic.idle_hours}h idle this week)
-              </div>
-              <p className="text-xs text-indigo-200 leading-relaxed">
-                {pickLang(lang, {
-                  en: ic.pitch_en,
-                  uz: ic.pitch_uz,
-                  ru: ic.pitch_ru,
-                })}
-              </p>
-              <button
-                onClick={() => handlePostIdleSuggestion(ic)}
-                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer"
-              >
-                {t(lang, 'postIdleCapacity')}
-              </button>
             </div>
           ))}
-        </div>
-      )}
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && load()}
-          placeholder="Search yarn, interlock, fleece, overlock..."
-          className="flex-1 min-w-[200px] max-w-sm px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+          {/* Idle Capacity Monetization Suggestion */}
+          {matches?.idle_capacity_suggestions?.slice(0, 1).map((sug) => (
+            <SpotlightCard key={sug.skill} className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Monetize Idle {sug.skill_label_en}
+                </span>
+                <Badge variant="emerald">+{formatUsd(sug.potential_revenue_usd)}</Badge>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {pickLang(lang, {
+                  en: sug.pitch_en,
+                  uz: sug.pitch_uz,
+                  ru: sug.pitch_ru,
+                })}
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  publishMutation.mutate({
+                    kind: 'capacity',
+                    item_name: `${sug.skill_label_en} Spare Line Slot`,
+                    color: '',
+                    grade: 'OEKO-TEX / ISO 9001',
+                    qty: sug.recommended_post_hours,
+                    unit: 'hours',
+                    price: sug.suggested_hourly_rate,
+                    location: 'Namangan',
+                    description: `${sug.idle_hours}h spare capacity available this week.`,
+                  })
+                }
+              >
+                {t(lang, 'postIdleCapacity')} ({sug.recommended_post_hours}h)
+              </Button>
+            </SpotlightCard>
+          ))}
+        </div>
+      </div>
+
+      {/* Filters & Fuzzy Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PillTabs
+          layoutId="exchange-kind-tabs"
+          active={kindTab}
+          onChange={setKindTab}
+          tabs={[
+            { id: 'all', label: 'All Lots', count: (listingsQuery.data || []).length },
+            { id: 'material', label: t(lang, 'kindMaterial') },
+            { id: 'remnant', label: t(lang, 'kindRemnant') },
+            { id: 'capacity', label: t(lang, 'kindCapacity') },
+          ]}
         />
-        <select
-          value={kindFilter}
-          onChange={(e) => setKindFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="">All Listing Types</option>
-          <option value="material">{t(lang, 'kindMaterial')}</option>
-          <option value="remnant">{t(lang, 'kindRemnant')}</option>
-          <option value="capacity">{t(lang, 'kindCapacity')}</option>
-        </select>
-        <select
-          value={regionFilter}
-          onChange={(e) => setRegionFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-        >
-          <option value="">All Regions</option>
-          <option value="Namangan">Namangan</option>
-          <option value="Fergana">Fergana / Margilan</option>
-          <option value="Andijan">Andijan</option>
-        </select>
+        <div className="relative w-full sm:w-72">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Fuzzy search yarn, GSM, city..."
+            className="pl-8"
+          />
+        </div>
       </div>
 
-      {/* Listings Grid */}
+      {/* Listings Grid with Embla Carousels */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {listings.map((lst) => {
-          const kindBadge =
-            lst.kind === 'material'
-              ? 'bg-indigo-50 text-indigo-700'
-              : lst.kind === 'remnant'
-                ? 'bg-amber-50 text-amber-800'
-                : 'bg-purple-50 text-purple-700';
+        {filteredListings.map((lst) => (
+          <SpotlightCard key={lst.id} className="flex flex-col justify-between gap-3 p-4">
+            <div className="space-y-3">
+              <EmblaCardCarousel images={lst.photos || []} alt={lst.item_name} />
+              <div className="flex items-center justify-between gap-2">
+                <Badge
+                  variant={
+                    lst.kind === 'material'
+                      ? 'indigo'
+                      : lst.kind === 'capacity'
+                      ? 'purple'
+                      : 'amber'
+                  }
+                >
+                  {lst.kind.toUpperCase()}
+                </Badge>
+                <Badge variant={lst.status === 'open' ? 'emerald' : 'amber'}>
+                  {lst.status.toUpperCase()}
+                </Badge>
+              </div>
 
-          const statusBadge =
-            lst.status === 'open'
-              ? 'bg-emerald-100 text-emerald-800'
-              : lst.status === 'reserved'
-                ? 'bg-amber-100 text-amber-800'
-                : 'bg-slate-200 text-slate-600';
-
-          return (
-            <div
-              key={lst.id}
-              className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${kindBadge}`}>
-                    {lst.kind.toUpperCase()}
-                  </span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadge}`}>
-                    {lst.status.toUpperCase()}
-                  </span>
-                </div>
-
-                <h3 className="font-bold text-slate-900 text-base">
-                  {lst.item_name} {lst.color ? `• ${lst.color}` : ''}
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {lst.item_name}
                 </h3>
-
-                <div className="text-xs text-slate-500 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {lst.factory_name} ({lst.location} • {lst.distance_km} km)
-                </div>
-
-                <p className="text-xs text-slate-600 line-clamp-2">{lst.description}</p>
-              </div>
-
-              <div className="space-y-3 pt-3 border-t border-slate-100">
-                <div className="flex items-baseline justify-between">
-                  <div>
-                    <span className="text-lg font-bold text-slate-900">
-                      ${lst.price}/{lst.unit}
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold text-slate-700">
-                    Avail: {lst.qty} {lst.unit}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {lst.status === 'open' ? (
-                    <button
-                      onClick={() => {
-                        setRequestTarget(lst);
-                        setReqQty(String(lst.qty));
-                      }}
-                      className="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold transition cursor-pointer"
-                    >
-                      {t(lang, 'requestListing')}
-                    </button>
-                  ) : lst.status === 'reserved' ? (
-                    <button
-                      onClick={() => handleStatusCycle(lst, 'closed')}
-                      className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
-                    >
-                      Mark Closed / Delivered
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleStatusCycle(lst, 'open')}
-                      className="flex-1 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer"
-                    >
-                      Reopen Listing
-                    </button>
-                  )}
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {lst.factory_name} · {lst.color || lst.grade}
                 </div>
               </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                {lst.description}
+              </p>
             </div>
-          );
-        })}
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+                  {formatUsd(lst.price)}/{lst.unit}
+                </div>
+                <div className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-indigo-500" />
+                  {lst.qty} {lst.unit} · {lst.distance_km} km
+                </div>
+              </div>
+              {lst.status === 'open' && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setReserveTarget(lst);
+                    setReserveQty(String(lst.qty));
+                  }}
+                >
+                  {t(lang, 'requestListing')}
+                </Button>
+              )}
+            </div>
+          </SpotlightCard>
+        ))}
       </div>
 
-      {/* Publish Listing Modal */}
-      {showPublish && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">{t(lang, 'publishListing')}</h3>
-              <button onClick={() => setShowPublish(false)} className="text-slate-400 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+      {/* Publish Listing Modal (Uppy + React Image Crop + RHF/Zod) */}
+      <ModalDialog
+        open={showPublish}
+        onOpenChange={setShowPublish}
+        title={t(lang, 'publishListing')}
+        description="Upload swatch photos with Uppy & crop for partner mills across Fergana Valley."
+        maxWidthClass="max-w-xl"
+      >
+        <form
+          onSubmit={handleSubmit((vals) => publishMutation.mutate(vals))}
+          className="space-y-3.5 text-xs"
+        >
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Listing Type</label>
+              <SelectField {...register('kind')}>
+                <option value="material">Material / Yarn</option>
+                <option value="remnant">Remnant / Roll Ends</option>
+                <option value="capacity">Spare Machine Capacity</option>
+              </SelectField>
             </div>
-            <form onSubmit={handlePublish} className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Kind</label>
-                  <select
-                    value={pubForm.kind}
-                    onChange={(e) => setPubForm({ ...pubForm, kind: e.target.value as Listing['kind'] })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  >
-                    <option value="material">Material</option>
-                    <option value="remnant">Remnant</option>
-                    <option value="capacity">Spare Capacity</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Color / Spec</label>
-                  <input
-                    value={pubForm.color}
-                    onChange={(e) => setPubForm({ ...pubForm, color: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Material or Machine Type
-                </label>
-                <input
-                  required
-                  value={pubForm.item_name}
-                  onChange={(e) => setPubForm({ ...pubForm, item_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Qty</label>
-                  <input
-                    type="number"
-                    value={pubForm.qty}
-                    onChange={(e) => setPubForm({ ...pubForm, qty: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Unit</label>
-                  <input
-                    value={pubForm.unit}
-                    onChange={(e) => setPubForm({ ...pubForm, unit: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Price ($)</label>
-                  <input
-                    type="number"
-                    step="0.05"
-                    value={pubForm.price}
-                    onChange={(e) => setPubForm({ ...pubForm, price: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPublish(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer"
-                >
-                  Publish
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="block font-semibold mb-1">Grade / Certification</label>
+              <Input {...register('grade')} />
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Request / Reserve Listing Modal */}
-      {requestTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">{t(lang, 'requestListing')}</h3>
-              <button onClick={() => setRequestTarget(null)} className="text-slate-400 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Item / Line Name</label>
+              <Input {...register('item_name')} />
             </div>
-            <div className="text-xs text-slate-600">
-              <strong>{requestTarget.item_name}</strong> from {requestTarget.factory_name} ($
-              {requestTarget.price}/{requestTarget.unit})
+            <div>
+              <label className="block font-semibold mb-1">Color / Shade</label>
+              <Input {...register('color')} />
             </div>
-            <form onSubmit={handleSendRequest} className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Quantity ({requestTarget.unit})
-                </label>
-                <input
-                  type="number"
-                  value={reqQty}
-                  onChange={(e) => setReqQty(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Message</label>
-                <textarea
-                  rows={2}
-                  value={reqMsg}
-                  onChange={(e) => setReqMsg(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRequestTarget(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer"
-                >
-                  Send Request & Reserve
-                </button>
-              </div>
-            </form>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Qty</label>
+              <Input type="number" step="0.1" {...register('qty')} />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Unit</label>
+              <Input {...register('unit')} />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Price (USD)</label>
+              <Input type="number" step="0.05" {...register('price')} />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Pickup Location</label>
+            <Input {...register('location')} />
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Technical Description</label>
+            <Input {...register('description')} />
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Swatch / Lot Photos</label>
+            <MediaStudioUploader images={uploadedPhotos} onChange={setUploadedPhotos} />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowPublish(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={publishMutation.isPending}>
+              Publish to Exchange
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Reserve Modal */}
+      <ModalDialog
+        open={Boolean(reserveTarget)}
+        onOpenChange={(o) => !o && setReserveTarget(null)}
+        title={`Reserve Lot: ${reserveTarget?.item_name || ''}`}
+        description={reserveTarget ? `${reserveTarget.factory_name} · ${reserveTarget.location}` : ''}
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block font-semibold mb-1">
+              Quantity ({reserveTarget?.unit || 'kg'})
+            </label>
+            <Input
+              type="number"
+              value={reserveQty}
+              onChange={(e) => setReserveQty(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">Dispatch Message</label>
+            <Input value={reserveMsg} onChange={(e) => setReserveMsg(e.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setReserveTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="emerald"
+              onClick={() =>
+                reserveTarget &&
+                reserveMutation.mutate({
+                  listingId: reserveTarget.id,
+                  qty: Number(reserveQty || reserveTarget.qty),
+                  message: reserveMsg,
+                })
+              }
+            >
+              Confirm Reservation
+            </Button>
           </div>
         </div>
-      )}
+      </ModalDialog>
     </div>
   );
 }

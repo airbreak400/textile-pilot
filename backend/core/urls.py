@@ -2,7 +2,9 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AppointmentViewSet,
     ClientViewSet,
+    CrmDealViewSet,
     FactoryViewSet,
     ListingViewSet,
     MaterialViewSet,
@@ -23,6 +25,8 @@ router = DefaultRouter()
 router.register(r"factories", FactoryViewSet, basename="factory")
 router.register(r"orders", OrderViewSet, basename="order")
 router.register(r"clients", ClientViewSet, basename="client")
+router.register(r"crm-deals", CrmDealViewSet, basename="crm-deal")
+router.register(r"appointments", AppointmentViewSet, basename="appointment")
 router.register(r"products", ProductViewSet, basename="product")
 router.register(r"workers", WorkerViewSet, basename="worker")
 router.register(r"materials", MaterialViewSet, basename="material")

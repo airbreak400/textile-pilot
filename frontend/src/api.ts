@@ -1,7 +1,9 @@
 import type {
   AdvisorResponse,
+  Appointment,
   CashResponse,
   Client,
+  CrmDeal,
   DigestResponse,
   ExchangeMatchesResponse,
   Factory,
@@ -57,6 +59,8 @@ export const api = {
   getOrder: (id: number) => request<Order>(`/orders/${id}/`),
   createOrder: (data: Partial<Order>) =>
     request<Order>('/orders/', { method: 'POST', body: JSON.stringify(data) }),
+  updateOrder: (id: number, data: Partial<Order>) =>
+    request<Order>(`/orders/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteOrder: (id: number) => request<void>(`/orders/${id}/`, { method: 'DELETE' }),
   updateOrderStage: (
     stageId: number,
@@ -70,7 +74,35 @@ export const api = {
   getClients: () => request<Client[]>('/clients/'),
   createClient: (data: Partial<Client>) =>
     request<Client>('/clients/', { method: 'POST', body: JSON.stringify(data) }),
+  updateClient: (id: number, data: Partial<Client>) =>
+    request<Client>(`/clients/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteClient: (id: number) => request<void>(`/clients/${id}/`, { method: 'DELETE' }),
+
+  getCrmDeals: () => request<CrmDeal[]>('/crm-deals/'),
+  createCrmDeal: (data: Partial<CrmDeal>) =>
+    request<CrmDeal>('/crm-deals/', { method: 'POST', body: JSON.stringify(data) }),
+  updateCrmDeal: (id: number, data: Partial<CrmDeal>) =>
+    request<CrmDeal>(`/crm-deals/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteCrmDeal: (id: number) => request<void>(`/crm-deals/${id}/`, { method: 'DELETE' }),
+  convertDealToOrder: (id: number) =>
+    request<{ deal: CrmDeal; order: Order }>(`/crm-deals/${id}/convert_to_order/`, {
+      method: 'POST',
+    }),
+
+  getAppointments: () => request<Appointment[]>('/appointments/'),
+  createAppointment: (data: Partial<Appointment>) =>
+    request<Appointment>('/appointments/', { method: 'POST', body: JSON.stringify(data) }),
+  updateAppointment: (id: number, data: Partial<Appointment>) =>
+    request<Appointment>(`/appointments/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteAppointment: (id: number) =>
+    request<void>(`/appointments/${id}/`, { method: 'DELETE' }),
+
   getProducts: () => request<Product[]>('/products/'),
+  createProduct: (data: Partial<Product>) =>
+    request<Product>('/products/', { method: 'POST', body: JSON.stringify(data) }),
+  updateProduct: (id: number, data: Partial<Product>) =>
+    request<Product>(`/products/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteProduct: (id: number) => request<void>(`/products/${id}/`, { method: 'DELETE' }),
   getMaterials: () => request<Material[]>('/materials/'),
   createMaterial: (data: Partial<Material>) =>
     request<Material>('/materials/', { method: 'POST', body: JSON.stringify(data) }),

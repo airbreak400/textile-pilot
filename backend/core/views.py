@@ -7,7 +7,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .models import (
+    Appointment,
     Client,
+    CrmDeal,
     Factory,
     Listing,
     ListingRequest,
@@ -19,7 +21,9 @@ from .models import (
     Worker,
 )
 from .serializers import (
+    AppointmentSerializer,
     ClientSerializer,
+    CrmDealSerializer,
     FactorySerializer,
     ListingRequestSerializer,
     ListingSerializer,
@@ -84,11 +88,126 @@ class ClientViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         factory = get_active_factory(self.request)
-        return Client.objects.filter(factory=factory).order_by("name")
+        return Client.objects.filter(factory=factory).order_by("-annual_volume_usd", "name")
 
     def perform_create(self, serializer):
         factory = get_active_factory(self.request)
         serializer.save(factory=factory)
+
+
+class CrmDealViewSet(viewsets.ModelViewSet):
+    serializer_class = CrmDealSerializer
+
+    def get_queryset(self):
+        factory = get_active_factory(self.request)
+        qs = CrmDeal.objects.filter(factory=factory).select_related(
+            "client", "product", "converted_order"
+        )
+        stage = self.request.query_params.get("stage")
+        if stage:
+            qs = qs.filter(stage=stage)
+        return qs
+
+    def perform_create(self, serializer):
+        factory = get_active_factory(self.request)
+        serializer.save(factory=factory)
+
+    def perform_update(self, serializer):
+        factory = get_active_factory(self.request)
+        assert_same_factory(serializer.instance.factory_id, factory)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        factory = get_active_factory(self.request)
+        assert_same_factory(instance.factory_id, factory)
+        instance.delete()
+
+    @action(detail=True, methods=["post"])
+    def convert_to_order(self, request, pk=None):
+        from datetime import timedelta
+
+        deal = self.get_object()
+        factory = get_active_factory(request)
+        assert_same_factory(deal.factory_id, factory)
+
+        if deal.converted_order_id:
+            return Response(
+                {
+                    "deal": CrmDealSerializer(deal).data,
+                    "order": OrderSerializer(deal.converted_order).data,
+                }
+            )
+
+        client = deal.client
+        if not client:
+            client = Client.objects.create(
+                factory=factory,
+                name=deal.buyer_company,
+                country=deal.buyer_country or "Poland",
+                contact=deal.contact_person or deal.contact_email or "Buyer Procurement",
+                email=deal.contact_email,
+                payment_terms_days=21,
+            )
+            deal.client = client
+
+        product = deal.product or Product.objects.first()
+        if not product:
+            raise ValidationError({"product": "At least one product is required to create an order."})
+
+        qty = max(1, deal.estimated_qty or 2000)
+        unit_price = round(float(deal.estimated_value_usd) / float(qty), 2) if deal.estimated_value_usd else float(product.target_export_price)
+        today = timezone.localdate()
+        deadline = max(deal.expected_close_date + timedelta(days=14), today + timedelta(days=16))
+
+        order = Order.objects.create(
+            factory=factory,
+            client=client,
+            product=product,
+            qty=qty,
+            unit_price=unit_price,
+            order_date=today,
+            deadline=deadline,
+            status="new",
+            required_material_type=product.default_material_type,
+            required_material_color="Navy",
+            notes=f"Converted from CRM Deal: {deal.title}",
+        )
+        schedule_order_stages(order)
+        deal.stage = "won"
+        deal.probability_pct = 100
+        deal.converted_order = order
+        deal.save()
+        invalidate_factory_insights(factory)
+
+        return Response(
+            {
+                "deal": CrmDealSerializer(deal).data,
+                "order": OrderSerializer(order).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AppointmentViewSet(viewsets.ModelViewSet):
+    serializer_class = AppointmentSerializer
+
+    def get_queryset(self):
+        factory = get_active_factory(self.request)
+        return Appointment.objects.filter(factory=factory).select_related("client", "deal", "order")
+
+    def perform_create(self, serializer):
+        factory = get_active_factory(self.request)
+        serializer.save(factory=factory)
+
+    def perform_update(self, serializer):
+        factory = get_active_factory(self.request)
+        assert_same_factory(serializer.instance.factory_id, factory)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        factory = get_active_factory(self.request)
+        assert_same_factory(instance.factory_id, factory)
+        instance.delete()
 
 
 class ProductViewSet(viewsets.ModelViewSet):
