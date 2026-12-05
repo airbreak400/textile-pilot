@@ -4,8 +4,6 @@ from django.db import models
 class Factory(models.Model):
     name = models.CharField(max_length=150)
     region = models.CharField(max_length=100, default="Namangan")
-    latitude = models.FloatField(default=40.9983)
-    longitude = models.FloatField(default=71.6726)
     machines = models.JSONField(default=list, blank=True)
     fabrics_handled = models.JSONField(default=list, blank=True)
     monthly_capacity = models.PositiveIntegerField(default=25000)
@@ -23,26 +21,11 @@ class Factory(models.Model):
 
 
 class Client(models.Model):
-    TIER_CHOICES = [
-        ("vip", "VIP Strategic"),
-        ("enterprise", "Enterprise"),
-        ("growth", "Growth Account"),
-        ("prospect", "Prospect"),
-    ]
     factory = models.ForeignKey(Factory, on_delete=models.CASCADE, related_name="clients")
     name = models.CharField(max_length=150)
     country = models.CharField(max_length=100)
-    city = models.CharField(max_length=100, blank=True, default="")
     contact = models.CharField(max_length=150)
-    email = models.CharField(max_length=150, blank=True, default="")
-    phone = models.CharField(max_length=80, blank=True, default="")
-    company_tier = models.CharField(max_length=20, choices=TIER_CHOICES, default="growth")
     payment_terms_days = models.PositiveIntegerField(default=30)
-    annual_volume_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    latitude = models.FloatField(default=52.2297)
-    longitude = models.FloatField(default=21.0122)
-    avatar_color = models.CharField(max_length=20, default="#4F46E5")
-    notes_html = models.TextField(blank=True, default="")
 
     def __str__(self):
         return f"{self.name} ({self.country})"
@@ -57,7 +40,6 @@ class Product(models.Model):
         ("yarn", "Yarn"),
         ("fabric", "Fabric"),
     ]
-    sku = models.CharField(max_length=40, blank=True, default="")
     name = models.CharField(max_length=150)
     name_uz = models.CharField(max_length=150, blank=True)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, default="knitwear")
@@ -65,13 +47,6 @@ class Product(models.Model):
     default_material_type = models.CharField(max_length=120, blank=True)
     material_per_unit = models.DecimalField(max_digits=8, decimal_places=3, default=0.240)
     estimated_material_unit_cost = models.DecimalField(max_digits=8, decimal_places=2, default=3.90)
-    target_export_price = models.DecimalField(max_digits=8, decimal_places=2, default=5.20)
-    gsm = models.PositiveIntegerField(default=195)
-    moq = models.PositiveIntegerField(default=1000)
-    lead_time_days = models.PositiveIntegerField(default=18)
-    rich_description = models.TextField(blank=True, default="")
-    gallery = models.JSONField(default=list, blank=True)
-    specs = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return f"{self.name} [{self.category}]"
@@ -226,8 +201,6 @@ class Listing(models.Model):
     currency = models.CharField(max_length=10, default="USD")
     location = models.CharField(max_length=120)
     distance_km = models.PositiveIntegerField(default=15)
-    latitude = models.FloatField(default=41.0011)
-    longitude = models.FloatField(default=71.2378)
     photos = models.JSONField(default=list, blank=True)
     description = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
@@ -281,91 +254,3 @@ class AIInsight(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-
-
-class CrmDeal(models.Model):
-    STAGE_CHOICES = [
-        ("lead", "Inbound Lead"),
-        ("sample_sent", "Tech Pack & Sample"),
-        ("negotiation", "Pricing & MOQ"),
-        ("contract", "Contract & LC"),
-        ("won", "Closed Won"),
-        ("lost", "Closed Lost"),
-    ]
-    PRIORITY_CHOICES = [
-        ("high", "High"),
-        ("medium", "Medium"),
-        ("low", "Low"),
-    ]
-    factory = models.ForeignKey(Factory, on_delete=models.CASCADE, related_name="crm_deals")
-    client = models.ForeignKey(
-        Client, on_delete=models.SET_NULL, null=True, blank=True, related_name="crm_deals"
-    )
-    product = models.ForeignKey(
-        Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="crm_deals"
-    )
-    converted_order = models.ForeignKey(
-        Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="source_deals"
-    )
-    title = models.CharField(max_length=180)
-    buyer_company = models.CharField(max_length=150)
-    buyer_country = models.CharField(max_length=100, default="Poland")
-    contact_person = models.CharField(max_length=120, blank=True, default="")
-    contact_email = models.CharField(max_length=150, blank=True, default="")
-    stage = models.CharField(max_length=25, choices=STAGE_CHOICES, default="lead")
-    priority = models.CharField(max_length=15, choices=PRIORITY_CHOICES, default="medium")
-    estimated_qty = models.PositiveIntegerField(default=2500)
-    estimated_value_usd = models.DecimalField(max_digits=12, decimal_places=2, default=12000)
-    probability_pct = models.PositiveIntegerField(default=40)
-    expected_close_date = models.DateField()
-    next_action = models.CharField(max_length=200, blank=True, default="")
-    notes_html = models.TextField(blank=True, default="")
-    tags = models.JSONField(default=list, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["expected_close_date", "-estimated_value_usd"]
-
-    def __str__(self):
-        return f"{self.title} ({self.buyer_company}) [{self.stage}]"
-
-
-class Appointment(models.Model):
-    KIND_CHOICES = [
-        ("buyer_call", "Buyer Video Call"),
-        ("factory_audit", "Factory / Compliance Audit"),
-        ("sample_review", "Sample & Fit Review"),
-        ("shipment", "Export Dispatch & Customs"),
-        ("production_milestone", "Floor Production Review"),
-    ]
-    STATUS_CHOICES = [
-        ("scheduled", "Scheduled"),
-        ("completed", "Completed"),
-        ("cancelled", "Cancelled"),
-    ]
-    factory = models.ForeignKey(Factory, on_delete=models.CASCADE, related_name="appointments")
-    client = models.ForeignKey(
-        Client, on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
-    )
-    deal = models.ForeignKey(
-        CrmDeal, on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
-    )
-    order = models.ForeignKey(
-        Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
-    )
-    title = models.CharField(max_length=180)
-    kind = models.CharField(max_length=30, choices=KIND_CHOICES, default="buyer_call")
-    start_time = models.DateTimeField()
-    end_time = models.DateTimeField()
-    location = models.CharField(max_length=160, blank=True, default="Zoom / Showroom")
-    attendees = models.CharField(max_length=220, blank=True, default="")
-    notes_html = models.TextField(blank=True, default="")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="scheduled")
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["start_time"]
-
-    def __str__(self):
-        return f"{self.title} ({self.start_time})"

@@ -1,8 +1,6 @@
 from rest_framework import serializers
 from .models import (
-    Appointment,
     Client,
-    CrmDeal,
     Factory,
     Listing,
     ListingRequest,
@@ -184,81 +182,10 @@ class ListingSerializer(serializers.ModelSerializer):
             "currency",
             "location",
             "distance_km",
-            "latitude",
-            "longitude",
             "photos",
             "description",
             "status",
             "created_at",
             "requests",
-        ]
-        extra_kwargs = {"factory": {"required": False}}
-
-
-class CrmDealSerializer(serializers.ModelSerializer):
-    client_name = serializers.CharField(source="client.name", read_only=True)
-    product_name = serializers.CharField(source="product.name", read_only=True)
-    product_name_uz = serializers.CharField(source="product.name_uz", read_only=True)
-    converted_order_number = serializers.CharField(
-        source="converted_order.order_number", read_only=True
-    )
-
-    class Meta:
-        model = CrmDeal
-        fields = [
-            "id",
-            "factory",
-            "client",
-            "client_name",
-            "product",
-            "product_name",
-            "product_name_uz",
-            "converted_order",
-            "converted_order_number",
-            "title",
-            "buyer_company",
-            "buyer_country",
-            "contact_person",
-            "contact_email",
-            "stage",
-            "priority",
-            "estimated_qty",
-            "estimated_value_usd",
-            "probability_pct",
-            "expected_close_date",
-            "next_action",
-            "notes_html",
-            "tags",
-            "created_at",
-            "updated_at",
-        ]
-        extra_kwargs = {"factory": {"required": False}}
-
-
-class AppointmentSerializer(serializers.ModelSerializer):
-    client_name = serializers.CharField(source="client.name", read_only=True)
-    deal_title = serializers.CharField(source="deal.title", read_only=True)
-    order_number = serializers.CharField(source="order.order_number", read_only=True)
-
-    class Meta:
-        model = Appointment
-        fields = [
-            "id",
-            "factory",
-            "client",
-            "client_name",
-            "deal",
-            "deal_title",
-            "order",
-            "order_number",
-            "title",
-            "kind",
-            "start_time",
-            "end_time",
-            "location",
-            "attendees",
-            "notes_html",
-            "status",
-            "created_at",
         ]
         extra_kwargs = {"factory": {"required": False}}

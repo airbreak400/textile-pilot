@@ -1,9 +1,4 @@
 @import "tailwindcss";
-@import "maplibre-gl/dist/maplibre-gl.css";
-@import "react-image-crop/dist/ReactCrop.css";
-@import "swiper/css";
-@import "swiper/css/navigation";
-@import "swiper/css/pagination";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -22,68 +17,24 @@
   }
 }
 
-@keyframes marquee-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(-50% - 0.75rem));
-  }
-}
-
-@keyframes border-beam-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-marquee {
-  animation: marquee-scroll 34s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-.animate-beam-spin {
-  animation: border-beam-spin 7s linear infinite;
-}
-
-.bg-dot-grid {
-  background-image: radial-gradient(rgba(99, 102, 241, 0.16) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-
-.dark .bg-dot-grid {
-  background-image: radial-gradient(rgba(129, 140, 248, 0.14) 1px, transparent 1px);
-}
-
-/* Tiptap rich text styling */
+/* Tiptap clean minimal styling */
 .tiptap-content .ProseMirror {
   outline: none;
-  min-height: 120px;
-}
-.tiptap-content .ProseMirror h3 {
-  font-size: 0.95rem;
-  font-weight: 700;
-  margin-bottom: 0.35rem;
+  min-height: 88px;
 }
 .tiptap-content .ProseMirror p {
-  margin-bottom: 0.45rem;
-  line-height: 1.55;
+  margin-bottom: 0.35rem;
+  line-height: 1.5;
 }
 .tiptap-content .ProseMirror ul {
   list-style-type: disc;
-  padding-left: 1.25rem;
-  margin-bottom: 0.5rem;
+  padding-left: 1.15rem;
+  margin-bottom: 0.4rem;
 }
 .tiptap-content .ProseMirror ol {
   list-style-type: decimal;
-  padding-left: 1.25rem;
-  margin-bottom: 0.5rem;
+  padding-left: 1.15rem;
+  margin-bottom: 0.4rem;
 }
 .tiptap-content .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -93,82 +44,60 @@
   height: 0;
 }
 
-/* Rich HTML preview */
-.rich-html h3 {
-  font-weight: 700;
-  font-size: 0.95rem;
-  margin-bottom: 0.35rem;
-}
 .rich-html p {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
 }
 .rich-html ul {
   list-style: disc;
-  padding-left: 1.2rem;
-  margin-top: 0.25rem;
+  padding-left: 1.15rem;
 }
 
-/* FullCalendar executive theme overrides */
+/* FullCalendar minimal overrides */
 .fc {
   --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: rgba(79, 70, 229, 0.06);
+  --fc-today-bg-color: rgba(79, 70, 229, 0.05);
   --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: rgba(241, 245, 249, 0.7);
+  --fc-neutral-bg-color: rgba(248, 250, 252, 0.8);
   --fc-event-border-color: transparent;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
 }
 .dark .fc {
   --fc-border-color: #1e293b;
-  --fc-today-bg-color: rgba(99, 102, 241, 0.12);
-  --fc-neutral-bg-color: rgba(15, 23, 42, 0.8);
+  --fc-today-bg-color: rgba(99, 102, 241, 0.1);
+  --fc-neutral-bg-color: rgba(15, 23, 42, 0.7);
 }
 .fc .fc-toolbar-title {
-  font-size: 1rem !important;
-  font-weight: 700;
+  font-size: 0.95rem !important;
+  font-weight: 600;
 }
 .fc .fc-button {
-  background: #ffffff !important;
-  color: #334155 !important;
-  border: 1px solid #cbd5e1 !important;
+  background: transparent !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0 !important;
   border-radius: 0.5rem !important;
-  padding: 0.3rem 0.65rem !important;
+  padding: 0.25rem 0.6rem !important;
   font-size: 0.75rem !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   box-shadow: none !important;
   text-transform: capitalize !important;
 }
 .dark .fc .fc-button {
-  background: #0f172a !important;
-  color: #e2e8f0 !important;
+  color: #cbd5e1 !important;
   border-color: #334155 !important;
 }
 .fc .fc-button-active {
-  background: #4f46e5 !important;
+  background: #0f172a !important;
   color: #ffffff !important;
-  border-color: #4f46e5 !important;
+  border-color: #0f172a !important;
+}
+.dark .fc .fc-button-active {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #f8fafc !important;
 }
 .fc .fc-daygrid-event, .fc .fc-timegrid-event {
-  border-radius: 6px;
-  padding: 2px 5px;
-  font-weight: 600;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-weight: 500;
   cursor: pointer;
-}
-
-/* MapLibre popup clean styling */
-.maplibregl-popup-content {
-  border-radius: 12px !important;
-  padding: 12px 14px !important;
-  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.28) !important;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: #ffffff !important;
-  color: #0f172a !important;
-}
-.dark .maplibregl-popup-content {
-  background: #0f172a !important;
-  color: #f8fafc !important;
-  border-color: #334155 !important;
-}
-.dark .maplibregl-popup-tip {
-  border-top-color: #0f172a !important;
-  border-bottom-color: #0f172a !important;
 }

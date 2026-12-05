@@ -4,13 +4,9 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from html import escape as xml_escape
-from urllib.parse import quote
 from core.models import (
     AIInsight,
-    Appointment,
     Client,
-    CrmDeal,
     Factory,
     Listing,
     ListingRequest,
@@ -33,67 +29,9 @@ from core.services.engines import (
 )
 
 
-def make_studio_visual(title: str, subtitle: str, badge: str, c1: str, c2: str, accent: str, mode: str = "garment") -> str:
-    safe_title = xml_escape(title)
-    safe_subtitle = xml_escape(subtitle)
-    safe_badge = xml_escape(badge)
-    motif = ""
-    if mode == "garment":
-        motif = f"""
-        <g transform="translate(260, 58)">
-          <path d="M70,22 L105,8 L155,8 L190,22 L232,68 L200,98 L176,74 L176,208 L84,208 L84,74 L60,98 L28,68 Z"
-                fill="{accent}" fill-opacity="0.22" stroke="{accent}" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M105,8 Q130,32 155,8" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2.5"/>
-          <line x1="84" y1="188" x2="176" y2="188" stroke="#ffffff" stroke-opacity="0.35" stroke-dasharray="5,4" stroke-width="1.5"/>
-          <circle cx="130" cy="95" r="28" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5"/>
-        </g>
-        """
-    elif mode == "swatch":
-        motif = f"""
-        <g transform="translate(275, 58)">
-          <rect x="20" y="16" width="190" height="190" rx="22" fill="{accent}" fill-opacity="0.28" stroke="#ffffff" stroke-opacity="0.4" stroke-width="2"/>
-          <path d="M40,56 L190,56 M40,96 L190,96 M40,136 L190,136 M40,176 L190,176 M70,32 L70,192 M115,32 L115,192 M160,32 L160,192"
-                stroke="#ffffff" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="6,6"/>
-          <rect x="130" y="142" width="68" height="48" rx="8" fill="#0f172a" fill-opacity="0.75" stroke="#ffffff" stroke-opacity="0.3"/>
-          <text x="164" y="171" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">GRADE A</text>
-        </g>
-        """
-    else:
-        motif = f"""
-        <g transform="translate(270, 62)">
-          <rect x="24" y="18" width="188" height="184" rx="16" fill="#0f172a" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2"/>
-          <line x1="48" y1="58" x2="188" y2="58" stroke="{accent}" stroke-width="3"/>
-          <line x1="48" y1="92" x2="168" y2="92" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2"/>
-          <line x1="48" y1="122" x2="180" y2="122" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
-          <line x1="48" y1="152" x2="144" y2="152" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
-          <circle cx="176" cy="158" r="18" fill="{accent}" fill-opacity="0.4" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>
-        </g>
-        """
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" width="540" height="340">
-      <defs>
-        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="{c1}"/>
-          <stop offset="100%" stop-color="{c2}"/>
-        </linearGradient>
-      </defs>
-      <rect width="540" height="340" rx="20" fill="url(#bg)"/>
-      <circle cx="460" cy="60" r="150" fill="{accent}" fill-opacity="0.16"/>
-      <circle cx="70" cy="300" r="120" fill="#ffffff" fill-opacity="0.05"/>
-      {motif}
-      <rect x="28" y="28" width="142" height="28" rx="14" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.24"/>
-      <text x="99" y="46" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.06em" text-anchor="middle">{safe_badge}</text>
-      <text x="28" y="256" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="700">{safe_title}</text>
-      <text x="28" y="284" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="500">{safe_subtitle}</text>
-      <text x="28" y="312" fill="{accent}" font-family="monospace" font-size="11" font-weight="600">NURAFSHON TRIKOTAJ STUDIO · NAMANGAN</text>
-    </svg>"""
-    return "data:image/svg+xml;utf8," + quote(svg)
-
-
 def seed_all_demo_data():
     with transaction.atomic():
         AIInsight.objects.all().delete()
-        Appointment.objects.all().delete()
-        CrmDeal.objects.all().delete()
         ListingRequest.objects.all().delete()
         Listing.objects.all().delete()
         Payment.objects.all().delete()
@@ -138,8 +76,6 @@ def seed_all_demo_data():
         primary = Factory.objects.create(
             name="Nurafshon Trikotaj",
             region="Namangan",
-            latitude=40.9983,
-            longitude=71.6726,
             machines=[
                 {"type": "Circular Knitting 28G/30G", "count": 5},
                 {"type": "Automated Spreading & Cutting Table", "count": 2},
@@ -166,8 +102,6 @@ def seed_all_demo_data():
         f_chust = Factory.objects.create(
             name="Chust SpinTex",
             region="Namangan (Chust)",
-            latitude=41.0011,
-            longitude=71.2378,
             machines=[{"type": "Ring Spinning & Interlock Knitting", "count": 12}],
             monthly_capacity=45000,
             certifications=["OEKO-TEX Standard 100"],
@@ -175,8 +109,6 @@ def seed_all_demo_data():
         f_margilan = Factory.objects.create(
             name="Margilan FineKnit",
             region="Fergana (Margilan)",
-            latitude=40.4716,
-            longitude=71.7247,
             machines=[{"type": "Jet Dyeing & Stenter Line", "count": 4}],
             monthly_capacity=38000,
             certifications=["ISO 9001:2015"],
@@ -184,8 +116,6 @@ def seed_all_demo_data():
         f_andijan = Factory.objects.create(
             name="Andijan Garment Hub",
             region="Andijan",
-            latitude=40.7821,
-            longitude=72.3442,
             machines=[{"type": "Overlock & Coverstitch Sewing Lines", "count": 28}],
             monthly_capacity=50000,
             certifications=["BSCI", "OEKO-TEX Standard 100"],
@@ -240,102 +170,40 @@ def seed_all_demo_data():
             factory=primary,
             name="Baltika Kids Retail",
             country="Poland",
-            city="Warsaw",
-            contact="Anna Kowalska",
-            email="anna.kowalska@baltikakids.pl",
-            phone="+48 22 509 1120",
-            company_tier="vip",
+            contact="anna.kowalska@baltikakids.pl | +48 22 509 1120",
             payment_terms_days=21,
-            annual_volume_usd=Decimal("184000.00"),
-            latitude=52.2297,
-            longitude=21.0122,
-            avatar_color="#4F46E5",
-            notes_html="<p><strong>EU GSP+ Flagship Buyer.</strong> Strict needle-detector &amp; OEKO-TEX Class I babywear compliance. Prefers split 40/60 LC terms.</p>",
         )
         c_kazakh = Client.objects.create(
             factory=primary,
             name="Almaty Moda Group",
             country="Kazakhstan",
-            city="Almaty",
-            contact="Timur Suleimenov",
-            email="timur.s@almatymoda.kz",
-            phone="+7 727 311 4088",
-            company_tier="vip",
+            contact="timur.s@almatymoda.kz | +7 727 311 4088",
             payment_terms_days=15,
-            annual_volume_usd=Decimal("162000.00"),
-            latitude=43.2220,
-            longitude=76.8512,
-            avatar_color="#0EA5E9",
-            notes_html="<p>Regional retail chain (18 stores). Fast 48-hour truck transit from Namangan via Tashkent corridor.</p>",
         )
         c_germany = Client.objects.create(
             factory=primary,
             name="Berlin EcoBasics GmbH",
             country="Germany",
-            city="Berlin",
-            contact="Markus Weber",
-            email="m.weber@ecobasics.de",
-            phone="+49 30 884 2091",
-            company_tier="enterprise",
+            contact="m.weber@ecobasics.de | +49 30 884 2091",
             payment_terms_days=30,
-            annual_volume_usd=Decimal("240000.00"),
-            latitude=52.5200,
-            longitude=13.4050,
-            avatar_color="#059669",
-            notes_html="<p>Sustainable D2C &amp; wholesale essentials brand. Requires <strong>compact combed cotton</strong> with &lt;3% dimensional shrinkage.</p>",
         )
         c_tashkent = Client.objects.create(
             factory=primary,
             name="Tashkent Uniform Trade",
             country="Uzbekistan",
-            city="Tashkent",
-            contact="Sherali Rakhmatov",
-            email="sherali@uzuniform.uz",
-            phone="+998 90 945 2210",
-            company_tier="growth",
+            contact="sherali@uzuniform.uz | +998 90 945 2210",
             payment_terms_days=14,
-            annual_volume_usd=Decimal("94000.00"),
-            latitude=41.2995,
-            longitude=69.2401,
-            avatar_color="#D97706",
-            notes_html="<p>Corporate piqué polo &amp; logistics workwear distributor. Currently has $8,400 balance invoice overdue by 9 days.</p>",
         )
         c_russia = Client.objects.create(
             factory=primary,
             name="Nordic Star Apparel",
             country="Russia",
-            city="Moscow",
-            contact="Elena Morozova",
-            email="zakupki@nordicstar.ru",
-            phone="+7 495 771 3902",
-            company_tier="growth",
+            contact="zakupki@nordicstar.ru | +7 495 771 3902",
             payment_terms_days=20,
-            annual_volume_usd=Decimal("118000.00"),
-            latitude=55.7558,
-            longitude=37.6173,
-            avatar_color="#7C3AED",
-            notes_html="<p>Seasonal children's &amp; fleece collection buyer; recurring quarterly replenishment orders.</p>",
-        )
-        c_italy = Client.objects.create(
-            factory=primary,
-            name="Milan Bambino Studio",
-            country="Italy",
-            city="Milan",
-            contact="Giulia Conti",
-            email="g.conti@bambinostudio.it",
-            phone="+39 02 8942 7710",
-            company_tier="prospect",
-            payment_terms_days=30,
-            annual_volume_usd=Decimal("78000.00"),
-            latitude=45.4642,
-            longitude=9.1900,
-            avatar_color="#E11D48",
-            notes_html="<p>Boutique organic infantwear label evaluating Uzbek GSP+ knitwear suppliers for AW27.</p>",
         )
 
         # 5. Products
         p_kids_set = Product.objects.create(
-            sku="NT-KIDS-101",
             name="Kids' OEKO-TEX Interlock Set",
             name_uz="Bolalar OEKO-TEX interlok to'plami",
             category="knitwear",
@@ -343,32 +211,8 @@ def seed_all_demo_data():
             default_material_type="Combed Cotton Interlock 30/1",
             material_per_unit=Decimal("0.240"),
             estimated_material_unit_cost=Decimal("4.20"),
-            target_export_price=Decimal("4.95"),
-            gsm=195,
-            moq=1500,
-            lead_time_days=16,
-            rich_description=(
-                "<h3>EU GSP+ Baby &amp; Kids 2-Piece Interlock Set</h3>"
-                "<p>Engineered on <strong>28G circular interlock machines</strong> using ring-spun Uzbek compact combed cotton (Ne 30/1). "
-                "Soft enzyme-washed handfeel compliant with <strong>OEKO-TEX Standard 100 Class I</strong>.</p>"
-                "<ul><li><strong>Seam Construction:</strong> 4-thread Juki overlock + 3-needle flatlock comfort waistband</li>"
-                "<li><strong>Colorfastness:</strong> Reactive dye grade 4.5+ wash &amp; rub</li>"
-                "<li><strong>Safety:</strong> Nickel-free YKK shoulder snaps + 1.0mm ferrous needle detector pass</li></ul>"
-            ),
-            specs={
-                "composition": "100% Combed Cotton Interlock Ne 30/1",
-                "shrinkage": "< 3.5% lengthwise / widthwise",
-                "gauge": "28G Circular Double-Knit",
-                "packaging": "Individual recycled PE polybag + EAN-13 barcode carton",
-            },
-            gallery=[
-                make_studio_visual("Kids' Interlock Set", "2-Piece Crew + Jogger · 195 GSM OEKO-TEX", "SKU NT-KIDS-101", "#1e1b4b", "#312e81", "#818cf8", "garment"),
-                make_studio_visual("Navy Interlock 30/1", "Macro Double-Knit Swatch · Reactive Dye", "FABRIC SWATCH", "#0f172a", "#1e293b", "#38bdf8", "swatch"),
-                make_studio_visual("Tech Pack & QC Spec", "Needle Detector + YKK Nickel-Free Snaps", "COMPLIANCE SPEC", "#111827", "#1f2937", "#34d399", "spec"),
-            ],
         )
         p_hoodie = Product.objects.create(
-            sku="NT-FLC-330",
             name="Brushed 3-Thread Fleece Hoodie",
             name_uz="3-ipli futer xudi",
             category="knitwear",
@@ -376,31 +220,8 @@ def seed_all_demo_data():
             default_material_type="3-Thread Brushed Fleece 330gsm",
             material_per_unit=Decimal("0.520"),
             estimated_material_unit_cost=Decimal("4.60"),
-            target_export_price=Decimal("7.50"),
-            gsm=330,
-            moq=1000,
-            lead_time_days=20,
-            rich_description=(
-                "<h3>Heavyweight 330 GSM Diagonal Brushed Fleece Hoodie</h3>"
-                "<p>High-loft interior fleece brushed on twin-drum raising lines for zero-pilling warmth across CIS &amp; Northern EU winter retail programs.</p>"
-                "<ul><li><strong>Hood:</strong> Double-lined self-fabric hood with bartacked drawcord eyelets</li>"
-                "<li><strong>Trim:</strong> 2x2 cotton-elastane recovery rib cuffs &amp; hem (420 GSM)</li>"
-                "<li><strong>Stitching:</strong> Straddle coverstitch on armholes, kangaroo pocket &amp; shoulders</li></ul>"
-            ),
-            specs={
-                "composition": "80% Combed Cotton / 20% Polyester Low-Shrinkage Fleece",
-                "shrinkage": "< 3.0% tumble dry",
-                "gauge": "20G 3-Thread Diagonal Terry",
-                "packaging": "20 pcs solid/assorted export master carton",
-            },
-            gallery=[
-                make_studio_visual("3-Thread Fleece Hoodie", "Heavyweight 330 GSM · Anti-Pill Brushed", "SKU NT-FLC-330", "#0f172a", "#334155", "#f59e0b", "garment"),
-                make_studio_visual("Heather Grey 330 GSM", "Lofted Fleece Back + Compact Face", "FLEECE SWATCH", "#18181b", "#27272a", "#a78bfa", "swatch"),
-                make_studio_visual("Coverstitch & Rib Spec", "3-Needle Straddle Seam · 2x2 Recovery Rib", "CONSTRUCTION", "#090d16", "#1e293b", "#38bdf8", "spec"),
-            ],
         )
         p_tee = Product.objects.create(
-            sku="NT-JRS-185",
             name="Men's Cotton-Elastane Crewneck Tee",
             name_uz="Erkaklar paxta-elastan futbolkasi",
             category="knitwear",
@@ -408,30 +229,8 @@ def seed_all_demo_data():
             default_material_type="Cotton-Elastane Jersey 95/5",
             material_per_unit=Decimal("0.210"),
             estimated_material_unit_cost=Decimal("4.35"),
-            target_export_price=Decimal("4.10"),
-            gsm=185,
-            moq=2000,
-            lead_time_days=14,
-            rich_description=(
-                "<h3>Compact Stretch Crewneck Essential Tee</h3>"
-                "<p>Tailored retail silhouette with 5% Lycra recovery and silicone bio-polish finish for D2C eco-basics brands.</p>"
-                "<ul><li><strong>Collar:</strong> 1x1 rib bind with shoulder-to-shoulder chainstitch tape</li>"
-                "<li><strong>Surface:</strong> Singed &amp; bio-polished zero-torque jersey</li></ul>"
-            ),
-            specs={
-                "composition": "95% Compact Cotton / 5% Elastane",
-                "shrinkage": "< 2.5% pre-shrunk stenter",
-                "gauge": "28G Single Jersey",
-                "packaging": "Folded with tissue insert, 50 pcs/carton",
-            },
-            gallery=[
-                make_studio_visual("Cotton-Elastane Tee", "95/5 Compact Bio-Polished · 185 GSM", "SKU NT-JRS-185", "#022c22", "#064e3b", "#34d399", "garment"),
-                make_studio_visual("Jet Black Compact 95/5", "4-Way Recovery Single Jersey", "JERSEY SWATCH", "#09090b", "#18181b", "#10b981", "swatch"),
-                make_studio_visual("D2C Export Folding Spec", "Chainstitch Neck Tape + Heat-Transfer Tag", "PACKING SPEC", "#0f172a", "#1e293b", "#6ee7b7", "spec"),
-            ],
         )
         p_polo = Product.objects.create(
-            sku="NT-PIQ-210",
             name="Corporate Piqué Polo Shirt",
             name_uz="Korporativ pike polo ko'ylak",
             category="workwear",
@@ -439,30 +238,8 @@ def seed_all_demo_data():
             default_material_type="Cotton-Poly Piqué 210gsm",
             material_per_unit=Decimal("0.260"),
             estimated_material_unit_cost=Decimal("3.85"),
-            target_export_price=Decimal("5.35"),
-            gsm=210,
-            moq=1000,
-            lead_time_days=15,
-            rich_description=(
-                "<h3>Industrial-Wash Durable Honeycomb Piqué Polo</h3>"
-                "<p>Designed for corporate uniform fleets and hospitality teams requiring 60°C wash durability and crisp flat-knit collars.</p>"
-                "<ul><li><strong>Placket:</strong> Reinforced 3-button fused box placket with bartack base</li>"
-                "<li><strong>Branding Ready:</strong> High-density chest embroidery &amp; side vents</li></ul>"
-            ),
-            specs={
-                "composition": "65% Combed Cotton / 35% Polyester Piqué",
-                "shrinkage": "< 2.0% industrial wash",
-                "gauge": "24G Honeycomb Piqué",
-                "packaging": "Stand-up collar clip + polybag",
-            },
-            gallery=[
-                make_studio_visual("Corporate Piqué Polo", "210 GSM Honeycomb · Bartack Reinforced", "SKU NT-PIQ-210", "#172554", "#1e3a8a", "#60a5fa", "garment"),
-                make_studio_visual("Royal Blue Piqué 210", "Breathable Honeycomb Knit Structure", "PIQUÉ SWATCH", "#0f172a", "#1e3a8a", "#38bdf8", "swatch"),
-                make_studio_visual("Placket & Bartack Spec", "Fused Interlining + Flat-Knit Collar", "WORKWEAR SPEC", "#0f172a", "#1e293b", "#93c5fd", "spec"),
-            ],
         )
         p_romper = Product.objects.create(
-            sku="NT-RIB-170",
             name="Infant Organic Rib Romper",
             name_uz="Chaqaloqlar ribana kombinezoni",
             category="knitwear",
@@ -470,27 +247,6 @@ def seed_all_demo_data():
             default_material_type="2x2 Cotton Rib",
             material_per_unit=Decimal("0.170"),
             estimated_material_unit_cost=Decimal("4.50"),
-            target_export_price=Decimal("4.45"),
-            gsm=200,
-            moq=1500,
-            lead_time_days=16,
-            rich_description=(
-                "<h3>2x2 Organic Stretch Rib Infant Sleepsuit &amp; Romper</h3>"
-                "<p>Ultra-gentle mechanical stretch rib knit without synthetic spandex, crafted for European boutique newborn collections.</p>"
-                "<ul><li><strong>Trim:</strong> Exterior-printed size label (zero neck irritation)</li>"
-                "<li><strong>Closure:</strong> Full gusset nickel-free ring snaps</li></ul>"
-            ),
-            specs={
-                "composition": "100% Organic Combed Cotton 2x2 Rib",
-                "shrinkage": "< 3.5%",
-                "gauge": "18G Fine 2x2 Rib",
-                "packaging": "FSC kraft hanger-pack or eco polybag",
-            },
-            gallery=[
-                make_studio_visual("Infant Organic Romper", "2x2 Combed Rib · Class I Newborn Safe", "SKU NT-RIB-170", "#134e4a", "#115e59", "#5eead4", "garment"),
-                make_studio_visual("Sage Green 2x2 Rib", "Natural Mechanical Stretch · Soft Hand", "RIB SWATCH", "#0f172a", "#134e4a", "#2dd4bf", "swatch"),
-                make_studio_visual("Class I Baby Safety", "Pull-Tested Snaps · Saliva Fastness 5.0", "BABY SAFETY", "#090d16", "#1e293b", "#99f6e4", "spec"),
-            ],
         )
 
         # 6. Materials in Nurafshon Warehouse (note Navy Interlock has 320 kg vs 672 kg required -> 352 kg shortage!)
@@ -796,12 +552,6 @@ def seed_all_demo_data():
             price=Decimal("4.15"),
             location="Chust Industrial Zone, Namangan",
             distance_km=18,
-            latitude=41.0011,
-            longitude=71.2378,
-            photos=[
-                make_studio_visual("Navy Interlock 30/1", "420 kg Lot · Chust SpinTex (18 km)", "MATCH FOR ORD-101", "#1e1b4b", "#1e3a8a", "#60a5fa", "swatch"),
-                make_studio_visual("OEKO-TEX Lab Certificate", "Reactive Dye Lot #CH-882 · Ready Today", "CERTIFIED LOT", "#0f172a", "#1e293b", "#34d399", "spec"),
-            ],
             description="Fresh reactive-dyed Navy interlock lot (OEKO-TEX dye house certificate). Ready for same-day pickup.",
             status="open",
         )
@@ -816,11 +566,6 @@ def seed_all_demo_data():
             price=Decimal("4.05"),
             location="Margilan Textile Park, Fergana",
             distance_km=74,
-            latitude=40.4716,
-            longitude=71.7247,
-            photos=[
-                make_studio_visual("Surplus Navy Interlock", "600 kg Export Lot · Margilan (74 km)", "MATERIAL LOT", "#0f172a", "#312e81", "#818cf8", "swatch"),
-            ],
             description="Surplus export lot from completed Polish kids wear contract; 195 gsm.",
             status="open",
         )
@@ -835,11 +580,6 @@ def seed_all_demo_data():
             price=Decimal("5.20"),
             location="Andijan Northern Zone",
             distance_km=65,
-            latitude=40.7821,
-            longitude=72.3442,
-            photos=[
-                make_studio_visual("12-Operator Sewing Line", "160 hrs Available · Andijan Hub (65 km)", "SPARE CAPACITY", "#022c22", "#064e3b", "#34d399", "spec"),
-            ],
             description="Available next 10 days between seasonal drops; experienced on fleece hoodies & kids knitwear.",
             status="open",
         )
@@ -854,11 +594,6 @@ def seed_all_demo_data():
             price=Decimal("2.90"),
             location="Chust, Namangan",
             distance_km=18,
-            latitude=41.0085,
-            longitude=71.2490,
-            photos=[
-                make_studio_visual("2x2 Rib Cuff Remnants", "185 kg Roll Ends · Heather & Black", "REMNANT LOT", "#18181b", "#27272a", "#f59e0b", "swatch"),
-            ],
             description="Clean 8–15 kg roll ends suitable for hoodie cuffs, collars, and waistbands.",
             status="open",
         )
@@ -873,11 +608,6 @@ def seed_all_demo_data():
             price=Decimal("3.35"),
             location="Margilan, Fergana",
             distance_km=74,
-            latitude=40.4620,
-            longitude=71.7110,
-            photos=[
-                make_studio_visual("Compact Yarn Ne 30/1", "1,500 kg Waxed Cones · Uster 5%", "YARN CONES", "#1c1917", "#292524", "#fbbf24", "swatch"),
-            ],
             description="Ring-spun compact knitting yarn on cones, waxed for 28G–32G circular machines.",
             status="open",
         )
@@ -892,11 +622,6 @@ def seed_all_demo_data():
             price=Decimal("3.10"),
             location="Andijan City",
             distance_km=65,
-            latitude=40.7710,
-            longitude=72.3580,
-            photos=[
-                make_studio_visual("330 GSM Fleece Remnants", "240 kg Olive & Charcoal Roll Ends", "REMNANT LOT", "#14532d", "#1e293b", "#4ade80", "swatch"),
-            ],
             description="330 gsm fleece roll remnants (12–25 m lengths), ideal for kids joggers or contrast panels.",
             status="open",
         )
@@ -911,212 +636,8 @@ def seed_all_demo_data():
             price=Decimal("1.15"),
             location="Margilan, Fergana",
             distance_km=74,
-            latitude=40.4810,
-            longitude=71.7390,
-            photos=[
-                make_studio_visual("HT Jet Dyeing + Stenter", "3,500 kg Mid-Week Slot · Margilan", "RESERVED SLOT", "#312e81", "#1e1b4b", "#a78bfa", "spec"),
-            ],
             description="Open dye-house slot mid-week for cotton jersey, rib, or French terry.",
             status="reserved",
-        )
-
-        # 10. CRM Deals Pipeline (6 active B2B export deals across stages)
-        d1 = CrmDeal.objects.create(
-            factory=primary,
-            client=c_poland,
-            product=p_kids_set,
-            title="Spring/Summer '27 Kids Interlock Capsule (6,500 pcs)",
-            buyer_company="Baltika Kids Retail",
-            buyer_country="Poland",
-            contact_person="Anna Kowalska",
-            contact_email="anna.kowalska@baltikakids.pl",
-            stage="contract",
-            priority="high",
-            estimated_qty=6500,
-            estimated_value_usd=Decimal("32175.00"),
-            probability_pct=85,
-            expected_close_date=today + timedelta(days=5),
-            next_action="Sign pro-forma invoice & confirm 40% swift advance",
-            notes_html="<p>Buyer approved pre-production gold seal sample. Requesting <strong>GSP+ Rex origin declaration</strong> for duty-free entry into Gdansk/Warsaw.</p>",
-            tags=["EU GSP+", "OEKO-TEX", "Repeat Buyer"],
-        )
-        d2 = CrmDeal.objects.create(
-            factory=primary,
-            client=c_germany,
-            product=p_tee,
-            title="Q1 Core Organic Crewneck Replenishment",
-            buyer_company="Berlin EcoBasics GmbH",
-            buyer_country="Germany",
-            contact_person="Markus Weber",
-            contact_email="m.weber@ecobasics.de",
-            stage="negotiation",
-            priority="high",
-            estimated_qty=8000,
-            estimated_value_usd=Decimal("32800.00"),
-            probability_pct=65,
-            expected_close_date=today + timedelta(days=9),
-            next_action="Confirm 2.5% wash shrinkage lab report on Jet Black & Sage",
-            notes_html="<p>Negotiating FOB Tashkent vs DAP Berlin truck freight. Target landed price €4.15/pc.</p>",
-            tags=["D2C Essentials", "Germany", "8k MOQ"],
-        )
-        d3 = CrmDeal.objects.create(
-            factory=primary,
-            client=c_italy,
-            product=p_romper,
-            title="Milan Newborn 2x2 Rib Boutique Collection",
-            buyer_company="Milan Bambino Studio",
-            buyer_country="Italy",
-            contact_person="Giulia Conti",
-            contact_email="g.conti@bambinostudio.it",
-            stage="sample_sent",
-            priority="medium",
-            estimated_qty=3000,
-            estimated_value_usd=Decimal("14100.00"),
-            probability_pct=45,
-            expected_close_date=today + timedelta(days=14),
-            next_action="DHL Express tracking #49281104 delivered — host live fit review",
-            notes_html="<p>Sent 6 colorway lab-dips (Oatmeal, Sage, Terracotta) + size 6M/12M counter samples.</p>",
-            tags=["Boutique Baby", "DHL Sample", "New Market"],
-        )
-        CrmDeal.objects.create(
-            factory=primary,
-            client=c_kazakh,
-            product=p_hoodie,
-            title="Astana & Almaty Back-to-Campus Fleece Program",
-            buyer_company="Almaty Moda Group",
-            buyer_country="Kazakhstan",
-            contact_person="Timur Suleimenov",
-            contact_email="timur.s@almatymoda.kz",
-            stage="negotiation",
-            priority="medium",
-            estimated_qty=4500,
-            estimated_value_usd=Decimal("33750.00"),
-            probability_pct=70,
-            expected_close_date=today + timedelta(days=11),
-            next_action="Lock 3-thread fleece yarn allocation for Heather & Navy",
-            notes_html="<p>Expanding from 12 to 18 stores; wants custom woven neck labels + puff-print chest graphic.</p>",
-            tags=["CIS Retail", "Heavy Fleece"],
-        )
-        CrmDeal.objects.create(
-            factory=primary,
-            client=None,
-            product=p_polo,
-            title="Samarkand Expo Hospitality Staff Uniform Tender",
-            buyer_company="SilkRoad Hotels & Resorts",
-            buyer_country="Uzbekistan",
-            contact_person="Kamoliddin Tursunov",
-            contact_email="procurement@silkroadhotels.uz",
-            stage="lead",
-            priority="medium",
-            estimated_qty=3500,
-            estimated_value_usd=Decimal("18725.00"),
-            probability_pct=30,
-            expected_close_date=today + timedelta(days=18),
-            next_action="Send piqué GSM swatch card & embroidery cost sheet",
-            notes_html="<p>Inbound referral from Uztextileprom trade fair. Needs 4color crest embroidery.</p>",
-            tags=["Hospitality", "Domestic B2B"],
-        )
-        CrmDeal.objects.create(
-            factory=primary,
-            client=c_russia,
-            product=p_kids_set,
-            converted_order=o6,
-            title="Nordic Star Spring Kids Knitwear Assortment",
-            buyer_company="Nordic Star Apparel",
-            buyer_country="Russia",
-            contact_person="Elena Morozova",
-            contact_email="zakupki@nordicstar.ru",
-            stage="won",
-            priority="high",
-            estimated_qty=3000,
-            estimated_value_usd=Decimal("14250.00"),
-            probability_pct=100,
-            expected_close_date=today - timedelta(days=1),
-            next_action="Converted to ORD-2026-106 — Knitting scheduled Week 2",
-            notes_html="<p>Signed contract &amp; converted directly into production order <strong>ORD-2026-106</strong>.</p>",
-            tags=["Closed Won", "ORD-2026-106"],
-        )
-
-        # 11. Appointments & Floor Schedule (7 calendar events around today)
-        base_dt = timezone.make_aware(datetime.combine(today, time(10, 0)))
-        Appointment.objects.create(
-            factory=primary,
-            client=c_poland,
-            deal=d1,
-            order=o1,
-            title="Baltika Kids — ORD-2026-101 Shortage Recovery & SS27 Contract Call",
-            kind="buyer_call",
-            start_time=base_dt + timedelta(hours=1),
-            end_time=base_dt + timedelta(hours=2),
-            location="Google Meet / Export Desk",
-            attendees="Anna Kowalska, Dilshod (Cutting Lead), Export Director",
-            notes_html="<p>Confirm Chust SpinTex 352 kg Navy Interlock lot reservation &amp; updated air/truck split schedule.</p>",
-            status="scheduled",
-        )
-        Appointment.objects.create(
-            factory=primary,
-            client=None,
-            order=o2,
-            title="Sewing Line #2 Bottleneck & Evening Shift Reallocation",
-            kind="production_milestone",
-            start_time=base_dt + timedelta(days=1, hours=-1),
-            end_time=base_dt + timedelta(days=1, hours=0, minutes=30),
-            location="Namangan Floor — Sewing Bay B",
-            attendees="Gulnora Usmanova, Production Planner",
-            notes_html="<p>Review 122% sewing load on ORD-2026-102 and Andijan Garment Hub 160h subcontract option.</p>",
-            status="scheduled",
-        )
-        Appointment.objects.create(
-            factory=primary,
-            client=c_italy,
-            deal=d3,
-            title="Milan Bambino — Live 2x2 Organic Rib Sample Fit Session",
-            kind="sample_review",
-            start_time=base_dt + timedelta(days=2, hours=4),
-            end_time=base_dt + timedelta(days=2, hours=5, minutes=30),
-            location="Zoom Showroom Camera #1",
-            attendees="Giulia Conti, Master Patternmaker Otabek",
-            notes_html="<p>Inspectgusset snap spacing and Sage Green lab-dip under D65 lightbox.</p>",
-            status="scheduled",
-        )
-        Appointment.objects.create(
-            factory=primary,
-            client=c_germany,
-            deal=d2,
-            title="OEKO-TEX Standard 100 & Berlin EcoBasics Compliance Audit",
-            kind="factory_audit",
-            start_time=base_dt + timedelta(days=3, hours=0),
-            end_time=base_dt + timedelta(days=3, hours=3),
-            location="Nurafshon Trikotaj — QC Lab & Dye Archive",
-            attendees="Markus Weber (Remote), Hohenstein Inspector",
-            notes_html="<p>Verify needle-detection logs, chemical MSD sheets, and compact jersey shrinkage records.</p>",
-            status="scheduled",
-        )
-        Appointment.objects.create(
-            factory=primary,
-            client=c_poland,
-            order=o1,
-            title="ORD-2026-101 Export Truck Loading & Customs Seal",
-            kind="shipment",
-            start_time=base_dt + timedelta(days=4, hours=5),
-            end_time=base_dt + timedelta(days=4, hours=7),
-            location="Loading Dock #1 — Namangan",
-            attendees="Mohira Saidova (QC Lead), TIR Carrier",
-            notes_html="<p>Final carton metal-detector scan + EUR.1 / GSP+ invoice pack handover.</p>",
-            status="scheduled",
-        )
-        Appointment.objects.create(
-            factory=primary,
-            client=c_tashkent,
-            order=o7,
-            title="Tashkent Uniform — $8,400 Overdue Balance Reconciliation",
-            kind="buyer_call",
-            start_time=base_dt - timedelta(days=1, hours=-2),
-            end_time=base_dt - timedelta(days=1, hours=-1),
-            location="Phone / Telegram Business",
-            attendees="Sherali Rakhmatov, Finance Manager",
-            notes_html="<p>Client promised swift transfer confirmation receipt for ORD-2026-107 balance.</p>",
-            status="completed",
         )
 
         # Warm up cached insights so first demo load is instant & offline-ready
