@@ -21,7 +21,7 @@ import {
   SelectField,
 } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
-import { pickLang, t } from '../i18n';
+import { listingKindLabel, listingStatusLabel, pickLang, t } from '../i18n';
 import { formatUsd } from '../lib/utils';
 import type { Listing } from '../types';
 
@@ -163,7 +163,7 @@ export function ExchangeScreen() {
             {t(lang, 'exchangeTitle')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Fergana Valley inter-factory yarn, remnant & spare line marketplace · MapLibre GL
+            {t(lang, 'exchangeSubtitle')}
           </p>
         </div>
         <Button variant="primary" onClick={() => setShowPublish(true)}>
@@ -197,16 +197,16 @@ export function ExchangeScreen() {
               <BorderBeam />
               <div className="relative z-10 space-y-2">
                 <div className="flex items-center justify-between">
-                  <Badge variant="rose">Shortage on {grp.order_number}</Badge>
+                  <Badge variant="rose">{t(lang, 'shortageOn')} {grp.order_number}</Badge>
                   <button
                     onClick={() => navigate(`/orders/${grp.order_id}`)}
                     className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer dark:text-indigo-400"
                   >
-                    Inspect Order →
+                    {t(lang, 'inspectOrder')} →
                   </button>
                 </div>
                 <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Need {grp.shortage.shortage_qty} {grp.shortage.unit} {grp.shortage.color}{' '}
+                  {t(lang, 'needLabel')} {grp.shortage.shortage_qty} {grp.shortage.unit} {grp.shortage.color}{' '}
                   {grp.shortage.material_type}
                 </div>
                 {grp.candidates.slice(0, 1).map((cand) => (
@@ -232,7 +232,7 @@ export function ExchangeScreen() {
                       }
                     >
                       <Zap className="w-3.5 h-3.5" />
-                      Reserve {cand.recommended_qty} {cand.unit} & Unblock {grp.order_number}
+                      {t(lang, 'reserveAndUnblock')} ({cand.recommended_qty} {cand.unit})
                     </Button>
                   </div>
                 ))}
@@ -246,7 +246,12 @@ export function ExchangeScreen() {
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Monetize Idle {sug.skill_label_en}
+                  {t(lang, 'monetizeIdle')}{' '}
+                  {pickLang(lang, {
+                    en: sug.skill_label_en,
+                    uz: sug.skill_label_uz,
+                    ru: sug.skill_label_ru,
+                  })}
                 </span>
                 <Badge variant="emerald">+{formatUsd(sug.potential_revenue_usd)}</Badge>
               </div>
@@ -274,7 +279,7 @@ export function ExchangeScreen() {
                   })
                 }
               >
-                {t(lang, 'postIdleCapacity')} ({sug.recommended_post_hours}h)
+                {t(lang, 'postIdleCapacity')} ({sug.recommended_post_hours}{t(lang, 'hoursShort')})
               </Button>
             </SpotlightCard>
           ))}
@@ -288,7 +293,7 @@ export function ExchangeScreen() {
           active={kindTab}
           onChange={setKindTab}
           tabs={[
-            { id: 'all', label: 'All Lots', count: (listingsQuery.data || []).length },
+            { id: 'all', label: t(lang, 'allLots'), count: (listingsQuery.data || []).length },
             { id: 'material', label: t(lang, 'kindMaterial') },
             { id: 'remnant', label: t(lang, 'kindRemnant') },
             { id: 'capacity', label: t(lang, 'kindCapacity') },
@@ -299,7 +304,7 @@ export function ExchangeScreen() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Fuzzy search yarn, GSM, city..."
+            placeholder={t(lang, 'exchangeSearchPlaceholder')}
             className="pl-8"
           />
         </div>
@@ -321,10 +326,10 @@ export function ExchangeScreen() {
                       : 'amber'
                   }
                 >
-                  {lst.kind.toUpperCase()}
+                  {listingKindLabel(lang, lst.kind)}
                 </Badge>
                 <Badge variant={lst.status === 'open' ? 'emerald' : 'amber'}>
-                  {lst.status.toUpperCase()}
+                  {listingStatusLabel(lang, lst.status)}
                 </Badge>
               </div>
 
@@ -374,7 +379,7 @@ export function ExchangeScreen() {
         open={showPublish}
         onOpenChange={setShowPublish}
         title={t(lang, 'publishListing')}
-        description="Upload swatch photos with Uppy & crop for partner mills across Fergana Valley."
+        description={t(lang, 'publishListingDesc')}
         maxWidthClass="max-w-xl"
       >
         <form
@@ -383,66 +388,66 @@ export function ExchangeScreen() {
         >
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Listing Type</label>
+              <label className="block font-semibold mb-1">{t(lang, 'listingType')}</label>
               <SelectField {...register('kind')}>
-                <option value="material">Material / Yarn</option>
-                <option value="remnant">Remnant / Roll Ends</option>
-                <option value="capacity">Spare Machine Capacity</option>
+                <option value="material">{t(lang, 'kindMaterial')}</option>
+                <option value="remnant">{t(lang, 'kindRemnant')}</option>
+                <option value="capacity">{t(lang, 'kindCapacity')}</option>
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Grade / Certification</label>
+              <label className="block font-semibold mb-1">{t(lang, 'gradeCert')}</label>
               <Input {...register('grade')} />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Item / Line Name</label>
+              <label className="block font-semibold mb-1">{t(lang, 'itemLineName')}</label>
               <Input {...register('item_name')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Color / Shade</label>
+              <label className="block font-semibold mb-1">{t(lang, 'colorShade')}</label>
               <Input {...register('color')} />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Qty</label>
+              <label className="block font-semibold mb-1">{t(lang, 'qty')}</label>
               <Input type="number" step="0.1" {...register('qty')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Unit</label>
+              <label className="block font-semibold mb-1">{t(lang, 'unitLabel')}</label>
               <Input {...register('unit')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Price (USD)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'priceUsd')}</label>
               <Input type="number" step="0.05" {...register('price')} />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">Pickup Location</label>
+            <label className="block font-semibold mb-1">{t(lang, 'pickupLocation')}</label>
             <Input {...register('location')} />
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">Technical Description</label>
+            <label className="block font-semibold mb-1">{t(lang, 'techDescription')}</label>
             <Input {...register('description')} />
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">Swatch / Lot Photos</label>
+            <label className="block font-semibold mb-1">{t(lang, 'swatchPhotos')}</label>
             <MediaStudioUploader images={uploadedPhotos} onChange={setUploadedPhotos} />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowPublish(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={publishMutation.isPending}>
-              Publish to Exchange
+              {t(lang, 'publishToExchange')}
             </Button>
           </div>
         </form>
@@ -452,13 +457,13 @@ export function ExchangeScreen() {
       <ModalDialog
         open={Boolean(reserveTarget)}
         onOpenChange={(o) => !o && setReserveTarget(null)}
-        title={`Reserve Lot: ${reserveTarget?.item_name || ''}`}
+        title={`${t(lang, 'reserveLot')}: ${reserveTarget?.item_name || ''}`}
         description={reserveTarget ? `${reserveTarget.factory_name} · ${reserveTarget.location}` : ''}
       >
         <div className="space-y-3 text-xs">
           <div>
             <label className="block font-semibold mb-1">
-              Quantity ({reserveTarget?.unit || 'kg'})
+              {t(lang, 'qty')} ({reserveTarget?.unit || 'kg'})
             </label>
             <Input
               type="number"
@@ -467,12 +472,12 @@ export function ExchangeScreen() {
             />
           </div>
           <div>
-            <label className="block font-semibold mb-1">Dispatch Message</label>
+            <label className="block font-semibold mb-1">{t(lang, 'dispatchMessage')}</label>
             <Input value={reserveMsg} onChange={(e) => setReserveMsg(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setReserveTarget(null)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button
               variant="emerald"
@@ -485,7 +490,7 @@ export function ExchangeScreen() {
                 })
               }
             >
-              Confirm Reservation
+              {t(lang, 'confirmReservation')}
             </Button>
           </div>
         </div>

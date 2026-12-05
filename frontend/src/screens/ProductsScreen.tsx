@@ -22,7 +22,13 @@ import {
   SelectField,
 } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
-import { productLabel, t } from '../i18n';
+import {
+  productCategoryLabel,
+  productDescriptionHtml,
+  productLabel,
+  productSpecKeyLabel,
+  t,
+} from '../i18n';
 import { formatUsd } from '../lib/utils';
 import type { Product } from '../types';
 
@@ -152,7 +158,7 @@ export function ProductsScreen() {
             {t(lang, 'navProducts')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Embla Carousels, Swiper Lookbooks, Uppy + React Image Crop Uploads & Tiptap Tech Packs
+            {t(lang, 'productsSubtitle')}
           </p>
         </div>
 
@@ -162,13 +168,13 @@ export function ProductsScreen() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search SKU, GSM, fabric..."
+              placeholder={t(lang, 'productsSearchPlaceholder')}
               className="pl-8"
             />
           </div>
           <Button variant="primary" onClick={openNewProductModal}>
             <Plus className="w-3.5 h-3.5" />
-            New Product SKU
+            {t(lang, 'newProductSku')}
           </Button>
         </div>
       </div>
@@ -186,7 +192,7 @@ export function ProductsScreen() {
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Badge variant="indigo">{prod.gsm} GSM</Badge>
-                  <Badge variant="default">{prod.category}</Badge>
+                  <Badge variant="default">{productCategoryLabel(lang, prod.category)}</Badge>
                 </div>
               </div>
 
@@ -195,21 +201,23 @@ export function ProductsScreen() {
                   {productLabel(lang, prod.name, prod.name_uz)}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {prod.default_material_type} · MOQ {prod.moq?.toLocaleString() || 1000} pcs
+                  {prod.default_material_type} · MOQ {prod.moq?.toLocaleString() || 1000} {t(lang, 'pcs')}
                 </p>
               </div>
 
               {prod.rich_description && (
                 <div
                   className="rich-html text-xs text-slate-600 dark:text-slate-400 line-clamp-3"
-                  dangerouslySetInnerHTML={{ __html: prod.rich_description }}
+                  dangerouslySetInnerHTML={{
+                    __html: productDescriptionHtml(lang, prod.sku, prod.rich_description),
+                  }}
                 />
               )}
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               <div>
-                <div className="text-[10px] uppercase text-slate-400">Target FOB Price</div>
+                <div className="text-[10px] uppercase text-slate-400">{t(lang, 'targetFobPrice')}</div>
                 <div className="font-mono text-base font-extrabold text-emerald-600 dark:text-emerald-400">
                   {formatUsd(prod.target_export_price)}
                   <span className="text-xs font-normal text-slate-400">/{prod.unit}</span>
@@ -219,11 +227,11 @@ export function ProductsScreen() {
               <div className="flex items-center gap-1.5">
                 <Button variant="outline" size="sm" onClick={() => setInspectProduct(prod)}>
                   <Eye className="w-3.5 h-3.5" />
-                  Lookbook
+                  {t(lang, 'lookbook')}
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => openEditProductModal(prod)}>
                   <Edit3 className="w-3.5 h-3.5" />
-                  Studio
+                  {t(lang, 'studioBtn')}
                 </Button>
               </div>
             </div>
@@ -235,10 +243,14 @@ export function ProductsScreen() {
       <ModalDialog
         open={Boolean(inspectProduct)}
         onOpenChange={(o) => !o && setInspectProduct(null)}
-        title={inspectProduct?.name || 'Product Lookbook'}
+        title={
+          inspectProduct
+            ? productLabel(lang, inspectProduct.name, inspectProduct.name_uz)
+            : t(lang, 'lookbook')
+        }
         description={
           inspectProduct
-            ? `${inspectProduct.sku} · ${inspectProduct.gsm} GSM · Lead time ${inspectProduct.lead_time_days}d`
+            ? `${inspectProduct.sku} · ${inspectProduct.gsm} GSM · ${t(lang, 'leadTime')} ${inspectProduct.lead_time_days}${t(lang, 'daysShort')}`
             : ''
         }
         maxWidthClass="max-w-2xl"
@@ -257,7 +269,9 @@ export function ProductsScreen() {
                     key={k}
                     className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800"
                   >
-                    <div className="text-[10px] font-bold uppercase text-slate-400">{k}</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      {productSpecKeyLabel(lang, k)}
+                    </div>
                     <div className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">{v}</div>
                   </div>
                 ))}
@@ -267,7 +281,13 @@ export function ProductsScreen() {
             {inspectProduct.rich_description && (
               <div
                 className="rich-html rounded-xl border border-slate-200 p-4 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                dangerouslySetInnerHTML={{ __html: inspectProduct.rich_description }}
+                dangerouslySetInnerHTML={{
+                  __html: productDescriptionHtml(
+                    lang,
+                    inspectProduct.sku,
+                    inspectProduct.rich_description
+                  ),
+                }}
               />
             )}
 
@@ -281,7 +301,7 @@ export function ProductsScreen() {
                 }}
               >
                 <Layers className="w-3.5 h-3.5" />
-                Edit Images & Rich Tech Pack
+                {t(lang, 'editImagesTechPack')}
               </Button>
             </div>
           </div>
@@ -292,8 +312,12 @@ export function ProductsScreen() {
       <ModalDialog
         open={showEditor}
         onOpenChange={setShowEditor}
-        title={editingProduct ? `Edit Studio SKU: ${editingProduct.sku}` : 'Create New Export SKU'}
-        description="Upload & crop garment photos (Uppy + React Image Crop) and edit Tiptap specifications."
+        title={
+          editingProduct
+            ? `${t(lang, 'editStudioSku')}: ${editingProduct.sku}`
+            : t(lang, 'createNewSku')
+        }
+        description={t(lang, 'productEditorDesc')}
         maxWidthClass="max-w-2xl"
       >
         <form
@@ -302,29 +326,29 @@ export function ProductsScreen() {
         >
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">SKU Code</label>
+              <label className="block font-semibold mb-1">{t(lang, 'skuCode')}</label>
               <Input {...register('sku')} />
             </div>
             <div className="sm:col-span-2">
-              <label className="block font-semibold mb-1">Product Name (EN)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'productNameEn')}</label>
               <Input {...register('name')} />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Category</label>
+              <label className="block font-semibold mb-1">{t(lang, 'categoryLabel')}</label>
               <SelectField {...register('category')}>
-                <option value="knitwear">Knitwear</option>
-                <option value="workwear">Workwear</option>
-                <option value="hosiery">Hosiery</option>
-                <option value="home_textile">Home Textile</option>
-                <option value="fabric">Fabric</option>
-                <option value="yarn">Yarn</option>
+                <option value="knitwear">{t(lang, 'catKnitwear')}</option>
+                <option value="workwear">{t(lang, 'catWorkwear')}</option>
+                <option value="hosiery">{t(lang, 'catHosiery')}</option>
+                <option value="home_textile">{t(lang, 'catHomeTextile')}</option>
+                <option value="fabric">{t(lang, 'catFabric')}</option>
+                <option value="yarn">{t(lang, 'catYarn')}</option>
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Default Fabric / Yarn</label>
+              <label className="block font-semibold mb-1">{t(lang, 'defaultFabricYarn')}</label>
               <Input {...register('default_material_type')} />
             </div>
           </div>
@@ -339,30 +363,26 @@ export function ProductsScreen() {
               <Input type="number" {...register('moq')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Lead (d)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'leadDaysShort')}</label>
               <Input type="number" {...register('lead_time_days')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Mat. $/kg</label>
+              <label className="block font-semibold mb-1">{t(lang, 'matCostKg')}</label>
               <Input type="number" step="0.05" {...register('estimated_material_unit_cost')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">FOB $/pc</label>
+              <label className="block font-semibold mb-1">{t(lang, 'fobPc')}</label>
               <Input type="number" step="0.05" {...register('target_export_price')} />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">
-              Product Gallery (Uppy Upload + Interactive Image Cropper)
-            </label>
+            <label className="block font-semibold mb-1">{t(lang, 'productGalleryLabel')}</label>
             <MediaStudioUploader images={studioGallery} onChange={setStudioGallery} />
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">
-              Rich Product Description & Compliance Spec (Tiptap)
-            </label>
+            <label className="block font-semibold mb-1">{t(lang, 'richSpecLabel')}</label>
             <Controller
               name="rich_description"
               control={control}
@@ -374,10 +394,10 @@ export function ProductsScreen() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowEditor(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={saveProductMutation.isPending}>
-              {saveProductMutation.isPending ? 'Saving...' : 'Save SKU to Catalog'}
+              {saveProductMutation.isPending ? t(lang, 'saving') : t(lang, 'saveSkuCatalog')}
             </Button>
           </div>
         </form>

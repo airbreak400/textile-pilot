@@ -29,7 +29,7 @@ import {
   SelectField,
 } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
-import { pickLang, t } from '../i18n';
+import { paymentStatusLabel, pickLang, t } from '../i18n';
 import { formatShortDate, formatUsd } from '../lib/utils';
 import type { CashResponse } from '../types';
 
@@ -98,7 +98,7 @@ export function CashScreen() {
     () => [
       {
         accessorKey: 'order_number',
-        header: 'Order',
+        header: t(lang, 'orderCol'),
         cell: ({ row }) => (
           <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
             {row.original.order_number}
@@ -107,7 +107,7 @@ export function CashScreen() {
       },
       {
         accessorKey: 'client_name',
-        header: 'Buyer',
+        header: t(lang, 'buyerCol'),
         cell: ({ row }) => (
           <div>
             <div className="font-semibold text-slate-900 dark:text-slate-100">
@@ -119,19 +119,19 @@ export function CashScreen() {
       },
       {
         accessorKey: 'revenue',
-        header: 'Revenue',
+        header: t(lang, 'revenueCol'),
         cell: ({ row }) => <span className="font-mono">{formatUsd(row.original.revenue)}</span>,
       },
       {
         accessorKey: 'estimated_cost',
-        header: 'Est. Cost',
+        header: t(lang, 'estCostCol'),
         cell: ({ row }) => (
           <span className="font-mono text-slate-500">{formatUsd(row.original.estimated_cost)}</span>
         ),
       },
       {
         accessorKey: 'margin_pct',
-        header: 'Gross Margin',
+        header: t(lang, 'grossMarginCol'),
         cell: ({ row }) => (
           <Badge variant={row.original.margin_pct >= 22 ? 'emerald' : 'amber'}>
             {formatUsd(row.original.margin)} ({row.original.margin_pct}%)
@@ -140,7 +140,7 @@ export function CashScreen() {
       },
       {
         accessorKey: 'payment_status',
-        header: 'Payment',
+        header: t(lang, 'paymentCol'),
         cell: ({ row }) => {
           const st = row.original.payment_status;
           const v =
@@ -151,11 +151,11 @@ export function CashScreen() {
               : st === 'partial'
               ? 'amber'
               : 'default';
-          return <Badge variant={v}>{st.toUpperCase()}</Badge>;
+          return <Badge variant={v}>{paymentStatusLabel(lang, st)}</Badge>;
         },
       },
     ],
-    []
+    [lang]
   );
 
   if (cashQuery.isLoading || !cashQuery.data) {
@@ -172,7 +172,7 @@ export function CashScreen() {
             {t(lang, 'cashTitle')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Working capital exposure, overdue export receivables & order-level unit economics
+            {t(lang, 'cashSubtitle')}
           </p>
         </div>
         <Button variant="primary" onClick={() => setShowPayModal(true)}>
@@ -220,16 +220,23 @@ export function CashScreen() {
         <div className="lg:col-span-7">
           <SpotlightCard className="h-full space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              30-Day Weekly Cashflow Forecast (Recharts)
+              {t(lang, 'cashChartTitle')}
             </h3>
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={data.cashflow_30d_chart}
+                  data={data.cashflow_30d_chart.map((b) => ({
+                    ...b,
+                    displayLabel: pickLang(lang, {
+                      en: b.label,
+                      uz: b.label_uz,
+                      ru: b.label_ru,
+                    }),
+                  }))}
                   margin={{ top: 8, right: 8, left: -14, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <XAxis dataKey="displayLabel" tick={{ fontSize: 11, fill: '#94a3b8' }} />
                   <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
                   <Tooltip
                     contentStyle={{
@@ -241,8 +248,8 @@ export function CashScreen() {
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="inflow" name="Inflow ($)" fill="#10b981" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="outflow" name="Outflow ($)" fill="#64748b" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="inflow" name={t(lang, 'inflowLabel')} fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="outflow" name={t(lang, 'outflowLabel')} fill="#64748b" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -250,7 +257,7 @@ export function CashScreen() {
         </div>
 
         <div className="lg:col-span-5 space-y-4">
-          <AICommandPanel title="Executive Cash & Margin Advisory" badge="AI WORKING CAPITAL">
+          <AICommandPanel title={t(lang, 'aiCashTitle')} badge={t(lang, 'aiCashBadge')}>
             {pickLang(lang, {
               en: data.ai_summary.en,
               uz: data.ai_summary.uz,
@@ -262,7 +269,7 @@ export function CashScreen() {
             <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-500/30 dark:bg-rose-950/20 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase text-rose-600 dark:text-rose-400">
                 <AlertCircle className="w-4 h-4" />
-                Overdue Invoices ({data.overdue_invoices.length})
+                {t(lang, 'overdueInvoices')} ({data.overdue_invoices.length})
               </div>
               {data.overdue_invoices.map((inv) => (
                 <div
@@ -274,7 +281,7 @@ export function CashScreen() {
                       {inv.client_name} · {formatUsd(inv.amount)}
                     </div>
                     <div className="text-[11px] text-rose-500">
-                      {inv.order_number} · {inv.days_overdue}d overdue (due{' '}
+                      {inv.order_number} · {inv.days_overdue} {t(lang, 'daysOverdue')} ({t(lang, 'due')}{' '}
                       {formatShortDate(inv.due_date)})
                     </div>
                   </div>
@@ -299,7 +306,7 @@ export function CashScreen() {
         data={data.orders}
         columns={orderColumns}
         fuseKeys={['order_number', 'client_name', 'product_name', 'payment_status']}
-        searchPlaceholder="Search order margin, client, or payment status..."
+        searchPlaceholder={t(lang, 'cashSearchPlaceholder')}
         onRowClick={(row) => navigate(`/orders/${row.order_id}`)}
       />
 
@@ -308,14 +315,14 @@ export function CashScreen() {
         open={showPayModal}
         onOpenChange={setShowPayModal}
         title={t(lang, 'recordPayment')}
-        description="Log buyer deposit or dispatch balance against an active order."
+        description={t(lang, 'recordPaymentDesc')}
       >
         <form
           onSubmit={handleSubmit((vals) => createPaymentMutation.mutate(vals))}
           className="space-y-3.5 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1">Order</label>
+            <label className="block font-semibold mb-1">{t(lang, 'orderCol')}</label>
             <SelectField {...register('order')}>
               {data.orders.map((o) => (
                 <option key={o.order_id} value={o.order_id}>
@@ -326,28 +333,28 @@ export function CashScreen() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Amount (USD)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'amountUsd')}</label>
               <Input type="number" step="0.01" {...register('amount')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Due Date</label>
+              <label className="block font-semibold mb-1">{t(lang, 'dueDate')}</label>
               <Input type="date" {...register('due_date')} />
             </div>
           </div>
           <div>
-            <label className="block font-semibold mb-1">Invoice Label</label>
+            <label className="block font-semibold mb-1">{t(lang, 'invoiceLabel')}</label>
             <Input {...register('label')} />
           </div>
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" {...register('paid_today')} className="rounded" />
-            <span>Received in bank account today</span>
+            <span>{t(lang, 'receivedToday')}</span>
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowPayModal(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={createPaymentMutation.isPending}>
-              Save Payment
+              {t(lang, 'savePayment')}
             </Button>
           </div>
         </form>

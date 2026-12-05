@@ -130,20 +130,18 @@ export function DashboardScreen() {
 
   const marqueeItems = [
     <span key="m1" className="font-medium text-slate-700 dark:text-slate-300">
-      <strong className="text-rose-500">ORD-2026-101:</strong> 352 kg Navy Interlock match found at
-      Chust SpinTex (18 km)
+      <strong className="text-rose-500">ORD-2026-101:</strong> {t(lang, 'marqueeOrd101')}
     </span>,
     <span key="m2" className="font-medium text-slate-700 dark:text-slate-300">
-      <strong className="text-indigo-500">CRM Pipeline:</strong> {openDeals.length} active export
-      deals ({formatUsd(pipelineTotal)})
+      <strong className="text-indigo-500">{t(lang, 'marqueeCrmPrefix')}</strong> {openDeals.length}{' '}
+      {t(lang, 'activeDeals')} ({formatUsd(pipelineTotal)})
     </span>,
     <span key="m3" className="font-medium text-slate-700 dark:text-slate-300">
-      <strong className="text-emerald-500">GSP+ Export:</strong> Duty-free EU apparel corridor
-      active (Poland · Germany · Italy)
+      <strong className="text-emerald-500">GSP+:</strong> {t(lang, 'marqueeGsp')}
     </span>,
     <span key="m4" className="font-medium text-slate-700 dark:text-slate-300">
-      <strong className="text-amber-500">Workforce W1:</strong> Sewing line at 122% load · Knitting
-      has spare hours to monetize
+      <strong className="text-amber-500">{t(lang, 'workforceTitle')}:</strong>{' '}
+      {t(lang, 'marqueeWorkforce')}
     </span>,
   ];
 
@@ -154,7 +152,7 @@ export function DashboardScreen() {
       num: kpis.active_orders,
       prefix: '',
       icon: Package,
-      badge: `${kpis.medium_risk_orders} tight buffer`,
+      badge: `${kpis.medium_risk_orders} ${t(lang, 'tightBuffer')}`,
       badgeVariant: 'indigo' as const,
       spotlight: 'rgba(99, 102, 241, 0.16)',
     },
@@ -164,7 +162,7 @@ export function DashboardScreen() {
       num: kpis.high_risk_orders,
       prefix: '',
       icon: AlertTriangle,
-      badge: 'Action needed',
+      badge: t(lang, 'actionNeeded'),
       badgeVariant: 'rose' as const,
       tone: 'text-rose-600 dark:text-rose-400',
       spotlight: 'rgba(244, 63, 94, 0.16)',
@@ -175,28 +173,24 @@ export function DashboardScreen() {
       num: kpis.overdue_receivables,
       prefix: '$',
       icon: DollarSign,
-      badge: `+$${kpis.inflow_30d.toLocaleString()} 30d inflow`,
+      badge: `+$${kpis.inflow_30d.toLocaleString()} ${t(lang, 'inflow30dShort')}`,
       badgeVariant: 'amber' as const,
       spotlight: 'rgba(245, 158, 11, 0.15)',
     },
     {
       path: '/crm',
-      label: pickLang(lang, {
-        en: 'CRM Export Pipeline',
-        uz: 'CRM Eksport Voronkasi',
-        ru: 'Воронка CRM (Экспорт)',
-      }),
+      label: t(lang, 'kpiCrmPipeline'),
       num: pipelineTotal,
       prefix: '$',
       icon: Briefcase,
-      badge: `${openDeals.length} active deals`,
+      badge: `${openDeals.length} ${t(lang, 'activeDeals')}`,
       badgeVariant: 'emerald' as const,
       spotlight: 'rgba(16, 185, 129, 0.16)',
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
       {/* Live B2B & Floor Pulse Marquee */}
       <LiveMarquee items={marqueeItems} />
 
@@ -244,9 +238,9 @@ export function DashboardScreen() {
       </div>
 
       {/* Main Control Tower Bento Grid */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
         {/* Left 7 cols: Top 3 Executive Priorities + 30d Cash Pulse Chart */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 min-w-0 space-y-6">
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
@@ -254,7 +248,7 @@ export function DashboardScreen() {
                   {t(lang, 'topThreeTitle')}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Deterministic delay, skill-gap & cash engines · Ranked for floor action
+                  {t(lang, 'topThreeSubtitle')}
                 </p>
               </div>
               <Button
@@ -263,7 +257,7 @@ export function DashboardScreen() {
                 onClick={() => api.getDigest(true).then(() => digestQuery.refetch())}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Sync
+                {t(lang, 'sync')}
               </Button>
             </div>
 
@@ -293,7 +287,7 @@ export function DashboardScreen() {
                           >
                             #{act.priority} · {act.category.toUpperCase()}
                           </Badge>
-                          {isFirst && <Badge variant="indigo">Priority Checkpoint</Badge>}
+                          {isFirst && <Badge variant="indigo">{t(lang, 'priorityCheckpoint')}</Badge>}
                         </div>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                           {pickLang(lang, {
@@ -337,14 +331,14 @@ export function DashboardScreen() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-indigo-500" />
-                    30-Day Cash Inflow vs Outflow Pulse
+                    {t(lang, 'cashPulseTitle')}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Live receivables & material/payroll commitments across active export contracts
+                    {t(lang, 'cashPulseSubtitle')}
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => navigate('/cash')}>
-                  Open Cash <ArrowRight className="w-3.5 h-3.5" />
+                  {t(lang, 'openCash')} <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </div>
               <div className="h-52 w-full">
@@ -378,7 +372,7 @@ export function DashboardScreen() {
                     <Area
                       type="monotone"
                       dataKey="inflow"
-                      name="Inflow ($)"
+                      name={t(lang, 'inflowLabel')}
                       stroke="#10b981"
                       strokeWidth={2.5}
                       fill="url(#inflowGrad)"
@@ -386,7 +380,7 @@ export function DashboardScreen() {
                     <Area
                       type="monotone"
                       dataKey="outflow"
-                      name="Outflow ($)"
+                      name={t(lang, 'outflowLabel')}
                       stroke="#6366f1"
                       strokeWidth={2}
                       fill="url(#outflowGrad)"
@@ -399,10 +393,10 @@ export function DashboardScreen() {
         </div>
 
         {/* Right 5 cols: Dark AI Telegram Brief + Exchange Shortcut + Upcoming Buyer Schedule */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 min-w-0 space-y-6">
           <AICommandPanel
             title={t(lang, 'telegramDigest')}
-            badge="AI MORNING BRIEF · TELEGRAM"
+            badge={t(lang, 'aiMorningBriefBadge')}
             actions={
               <Button variant="primary" size="sm" onClick={handleCopyTelegram}>
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -410,7 +404,7 @@ export function DashboardScreen() {
               </Button>
             }
           >
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 font-mono text-[12px] text-slate-200 whitespace-pre-wrap leading-relaxed">
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 font-mono text-[12px] text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
               {pickLang(lang, {
                 en: digest.telegram_text_en,
                 uz: digest.telegram_text_uz,
@@ -420,14 +414,14 @@ export function DashboardScreen() {
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1.5">
                 <Send className="w-3 h-3 text-indigo-400" />
-                Ready for Namangan floor managers group
+                {t(lang, 'readyForFloorManagers')}
               </span>
               <button
                 onClick={() => navigate('/exchange')}
                 className="text-indigo-300 hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Repeat className="w-3 h-3" />
-                {kpis.exchange_matches_count} Exchange matches
+                {kpis.exchange_matches_count} {t(lang, 'kpiExchangeMatches')}
               </button>
             </div>
           </AICommandPanel>
@@ -437,10 +431,10 @@ export function DashboardScreen() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-indigo-500" />
-                Upcoming Buyer & Audit Schedule
+                {t(lang, 'upcomingScheduleTitle')}
               </h3>
               <Button variant="ghost" size="sm" onClick={() => navigate('/calendar')}>
-                Calendar <ArrowRight className="w-3.5 h-3.5" />
+                {t(lang, 'openCalendar')} <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">

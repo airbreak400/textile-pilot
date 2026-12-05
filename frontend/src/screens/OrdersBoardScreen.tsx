@@ -138,9 +138,11 @@ function DraggableOrderCard({
           </div>
           <div className="flex items-center justify-between text-[10px] text-slate-400">
             <span>
-              {doneCount}/{order.stages.length} stages
+              {doneCount}/{order.stages.length} {t(lang, 'stagesLabel')}
             </span>
-            <span>Due {formatShortDate(order.deadline)}</span>
+            <span>
+              {t(lang, 'due')} {formatShortDate(order.deadline)}
+            </span>
           </div>
         </div>
       </div>
@@ -300,7 +302,7 @@ export function OrdersBoardScreen() {
     () => [
       {
         accessorKey: 'order_number',
-        header: 'Order #',
+        header: t(lang, 'orderNumber'),
         cell: ({ row }) => (
           <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
             {row.original.order_number}
@@ -336,7 +338,7 @@ export function OrdersBoardScreen() {
       },
       {
         accessorKey: 'status',
-        header: t(lang, 'allStatuses'),
+        header: t(lang, 'status'),
         cell: ({ row }) => <Badge variant="default">{statusLabel(lang, row.original.status)}</Badge>,
       },
       {
@@ -352,7 +354,7 @@ export function OrdersBoardScreen() {
                 <span className="font-mono">
                   {done}/{st.length}
                 </span>
-                {blocked && <span className="text-rose-500 font-semibold">Blocked</span>}
+                {blocked && <span className="text-rose-500 font-semibold">{t(lang, 'stageBlocked')}</span>}
               </div>
               <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div
@@ -380,7 +382,9 @@ export function OrdersBoardScreen() {
                     dLeft < 0 ? 'text-slate-400' : dLeft <= 5 ? 'text-rose-500 font-medium' : 'text-slate-400'
                   }`}
                 >
-                  {dLeft < 0 ? `${Math.abs(dLeft)}d ago` : `in ${dLeft}d`}
+                  {dLeft < 0
+                    ? `${Math.abs(dLeft)} ${t(lang, 'daysAgo')}`
+                    : `${t(lang, 'inDays')} ${dLeft}${t(lang, 'daysShort')}`}
                 </div>
               )}
             </div>
@@ -389,7 +393,7 @@ export function OrdersBoardScreen() {
       },
       {
         id: 'risk',
-        header: t(lang, 'allRisks'),
+        header: t(lang, 'risk'),
         accessorFn: (r) => r.risk?.buffer_hours ?? 999,
         cell: ({ row }) => {
           const r = row.original.risk;
@@ -399,7 +403,8 @@ export function OrdersBoardScreen() {
             <div className="flex flex-col items-start gap-0.5">
               <Badge variant={v}>{riskLabel(lang, r.risk_level)}</Badge>
               <span className="text-[10px] font-mono text-slate-400">
-                {r.buffer_hours > 0 ? `+${r.buffer_hours}h` : `${r.buffer_hours}h`} buf
+                {r.buffer_hours > 0 ? `+${r.buffer_hours}${t(lang, 'hoursShort')}` : `${r.buffer_hours}${t(lang, 'hoursShort')}`}{' '}
+                {t(lang, 'buffer').toLowerCase()}
               </span>
             </div>
           );
@@ -420,7 +425,7 @@ export function OrdersBoardScreen() {
             {t(lang, 'navOrders')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            TanStack DataTable + Fuse.js fuzzy search & dnd-kit production Kanban
+            {t(lang, 'ordersSubtitle')}
           </p>
         </div>
 
@@ -441,7 +446,7 @@ export function OrdersBoardScreen() {
           />
           <Button variant="outline" onClick={() => setShowStockModal(true)}>
             <Warehouse className="w-3.5 h-3.5" />
-            Warehouse ({(materialsQuery.data || []).length})
+            {t(lang, 'warehouse')} ({(materialsQuery.data || []).length})
           </Button>
           <Button variant="primary" onClick={() => setShowNewOrder(true)}>
             <Plus className="w-3.5 h-3.5" />
@@ -456,7 +461,7 @@ export function OrdersBoardScreen() {
           data={orders}
           columns={columns}
           fuseKeys={['order_number', 'client_name', 'client_country', 'product_name', 'status']}
-          searchPlaceholder="Fuzzy search orders, buyers, SKU, country..."
+          searchPlaceholder={t(lang, 'ordersSearchPlaceholder')}
           onRowClick={(ord) => navigate(`/orders/${ord.id}`)}
           toolbarRight={
             <>
@@ -465,7 +470,7 @@ export function OrdersBoardScreen() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-36"
               >
-                <option value="">All Statuses</option>
+                <option value="">{t(lang, 'allStatuses')}</option>
                 <option value="new">{t(lang, 'statusNew')}</option>
                 <option value="in_production">{t(lang, 'statusInProduction')}</option>
                 <option value="shipped">{t(lang, 'statusShipped')}</option>
@@ -476,7 +481,7 @@ export function OrdersBoardScreen() {
                 onChange={(e) => setRiskFilter(e.target.value)}
                 className="w-32"
               >
-                <option value="">All Risks</option>
+                <option value="">{t(lang, 'allRisks')}</option>
                 <option value="high">{t(lang, 'riskHigh')}</option>
                 <option value="medium">{t(lang, 'riskMedium')}</option>
                 <option value="low">{t(lang, 'riskLow')}</option>
@@ -506,7 +511,7 @@ export function OrdersBoardScreen() {
         open={showNewOrder}
         onOpenChange={setShowNewOrder}
         title={t(lang, 'newOrder')}
-        description="Auto-calculates material requirements and schedules floor stages."
+        description={t(lang, 'newOrderDesc')}
         maxWidthClass="max-w-xl"
       >
         <form
@@ -515,7 +520,7 @@ export function OrdersBoardScreen() {
         >
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Buyer / Client</label>
+              <label className="block font-semibold mb-1">{t(lang, 'buyerClient')}</label>
               <SelectField {...register('client')}>
                 {(clientsQuery.data || []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -526,11 +531,11 @@ export function OrdersBoardScreen() {
               {errors.client && <p className="text-rose-500 mt-1">{errors.client.message}</p>}
             </div>
             <div>
-              <label className="block font-semibold mb-1">Product Spec</label>
+              <label className="block font-semibold mb-1">{t(lang, 'productSpec')}</label>
               <SelectField {...register('product')}>
                 {(productsQuery.data || []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.gsm} GSM)
+                    {productLabel(lang, p.name, p.name_uz)} ({p.gsm} GSM)
                   </option>
                 ))}
               </SelectField>
@@ -539,34 +544,34 @@ export function OrdersBoardScreen() {
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Quantity (pcs)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'quantityPcs')}</label>
               <Input type="number" {...register('qty')} />
               {errors.qty && <p className="text-rose-500 mt-1">{errors.qty.message}</p>}
             </div>
             <div>
-              <label className="block font-semibold mb-1">Unit Price (USD)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'unitPriceUsd')}</label>
               <Input type="number" step="0.05" {...register('unit_price')} />
               {errors.unit_price && <p className="text-rose-500 mt-1">{errors.unit_price.message}</p>}
             </div>
             <div>
-              <label className="block font-semibold mb-1">Fabric Colorway</label>
+              <label className="block font-semibold mb-1">{t(lang, 'fabricColorway')}</label>
               <Input {...register('required_material_color')} />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Order Date</label>
+              <label className="block font-semibold mb-1">{t(lang, 'orderDate')}</label>
               <Input type="date" {...register('order_date')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Export Deadline</label>
+              <label className="block font-semibold mb-1">{t(lang, 'exportDeadline')}</label>
               <Input type="date" {...register('deadline')} />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">Production & Packing Notes (Tiptap)</label>
+            <label className="block font-semibold mb-1">{t(lang, 'productionNotes')}</label>
             <Controller
               name="notes"
               control={control}
@@ -578,10 +583,10 @@ export function OrdersBoardScreen() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowNewOrder(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={createOrderMutation.isPending}>
-              {createOrderMutation.isPending ? 'Scheduling...' : 'Create & Schedule Stages'}
+              {createOrderMutation.isPending ? t(lang, 'scheduling') : t(lang, 'createScheduleOrder')}
             </Button>
           </div>
         </form>
@@ -591,8 +596,8 @@ export function OrdersBoardScreen() {
       <ModalDialog
         open={showStockModal}
         onOpenChange={setShowStockModal}
-        title="Raw Material & Fabric Warehouse"
-        description="Live yarn and fabric lots tracked against active production orders."
+        title={t(lang, 'warehouseTitle')}
+        description={t(lang, 'warehouseDesc')}
         maxWidthClass="max-w-xl"
       >
         <div className="space-y-4 text-xs">
@@ -617,12 +622,12 @@ export function OrdersBoardScreen() {
           <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2.5">
             <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <Boxes className="w-3.5 h-3.5 text-indigo-500" />
-              Receive New Material Lot
+              {t(lang, 'receiveMaterialLot')}
             </div>
             <div className="grid sm:grid-cols-3 gap-2">
-              <Input value={matType} onChange={(e) => setMatType(e.target.value)} placeholder="Fabric type" />
-              <Input value={matColor} onChange={(e) => setMatColor(e.target.value)} placeholder="Color" />
-              <Input type="number" value={matQty} onChange={(e) => setMatQty(e.target.value)} placeholder="Qty (kg)" />
+              <Input value={matType} onChange={(e) => setMatType(e.target.value)} placeholder={t(lang, 'defaultFabricYarn')} />
+              <Input value={matColor} onChange={(e) => setMatColor(e.target.value)} placeholder={t(lang, 'colorShade')} />
+              <Input type="number" value={matQty} onChange={(e) => setMatQty(e.target.value)} placeholder={t(lang, 'qty')} />
             </div>
             <div className="flex justify-end">
               <Button
@@ -631,7 +636,7 @@ export function OrdersBoardScreen() {
                 onClick={() => addMaterialMutation.mutate()}
                 disabled={addMaterialMutation.isPending}
               >
-                Add Stock Lot
+                {t(lang, 'addStockLot')}
               </Button>
             </div>
           </div>

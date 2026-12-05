@@ -20,6 +20,7 @@ import {
   pickLang,
   productLabel,
   riskLabel,
+  skillLabel,
   stageNameLabel,
   stageStatusLabel,
   statusLabel,
@@ -141,7 +142,7 @@ export function OrderDetailScreen() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Clock className="w-4 h-4 text-indigo-500" />
-                Deterministic Buffer & Slip Math
+                {t(lang, 'deterministicMathTitle')}
               </h3>
               <span className="font-mono text-xs text-slate-400">
                 slip_factor = {risk.slip_factor}x
@@ -149,39 +150,39 @@ export function OrderDetailScreen() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/80">
-                <div className="text-[11px] text-slate-400">Remaining Raw</div>
+                <div className="text-[11px] text-slate-400">{t(lang, 'remainingRaw')}</div>
                 <div className="mt-1 font-mono text-lg font-bold text-slate-900 dark:text-white">
-                  {risk.remaining_hours}h
+                  {risk.remaining_hours}{t(lang, 'hoursShort')}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/80">
-                <div className="text-[11px] text-slate-400">Slip-Adjusted</div>
+                <div className="text-[11px] text-slate-400">{t(lang, 'slipAdjusted')}</div>
                 <div className="mt-1 font-mono text-lg font-bold text-indigo-600 dark:text-indigo-400">
-                  {risk.adjusted_hours}h
+                  {risk.adjusted_hours}{t(lang, 'hoursShort')}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/80">
-                <div className="text-[11px] text-slate-400">Net Buffer</div>
+                <div className="text-[11px] text-slate-400">{t(lang, 'netBuffer')}</div>
                 <div
                   className={`mt-1 font-mono text-lg font-bold ${
                     risk.buffer_hours < 0 ? 'text-rose-600' : 'text-emerald-600'
                   }`}
                 >
-                  {risk.buffer_hours > 0 ? `+${risk.buffer_hours}h` : `${risk.buffer_hours}h`}
+                  {risk.buffer_hours > 0 ? `+${risk.buffer_hours}${t(lang, 'hoursShort')}` : `${risk.buffer_hours}${t(lang, 'hoursShort')}`}
                 </div>
               </div>
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-1">
-              <span>Projected finish: {formatDateTimeLabel(risk.projected_finish)}</span>
-              <span>{risk.working_days_needed} crew days needed</span>
+              <span>{t(lang, 'projectedFinish')}: {formatDateTimeLabel(risk.projected_finish)}</span>
+              <span>{risk.working_days_needed} {t(lang, 'crewDaysNeeded')}</span>
             </div>
           </SpotlightCard>
 
           {risk.ai && (
             <AICommandPanel
               className="lg:col-span-6"
-              title="Root Cause & Recommended Floor Actions"
-              badge={`AI DELAY DIAGNOSIS · ${risk.risk_level.toUpperCase()}`}
+              title={t(lang, 'rootCauseTitle')}
+              badge={`${t(lang, 'aiDelayBadge')} · ${riskLabel(lang, risk.risk_level).toUpperCase()}`}
             >
               <p className="text-slate-200 mb-3">
                 {pickLang(lang, {
@@ -218,18 +219,18 @@ export function OrderDetailScreen() {
               <AlertOctagon className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
-                  {t(lang, 'materialShortageAlert')}: Short {shortage.shortage_qty} {shortage.unit} of{' '}
+                  {t(lang, 'materialShortageAlert')}: {t(lang, 'shortOf')} {shortage.shortage_qty} {shortage.unit} ·{' '}
                   {shortage.color} {shortage.material_type}
                 </h3>
                 <p className="text-xs text-rose-700 dark:text-rose-300/80">
-                  Required: {shortage.required_qty} {shortage.unit} · In Warehouse:{' '}
+                  {t(lang, 'requiredLabel')}: {shortage.required_qty} {shortage.unit} · {t(lang, 'inWarehouseLabel')}:{' '}
                   {shortage.in_stock_qty} {shortage.unit}
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" onClick={() => navigate('/exchange')}>
               <Repeat className="w-3.5 h-3.5" />
-              Open Full B2B Exchange
+              {t(lang, 'openFullExchange')}
             </Button>
           </div>
 
@@ -245,7 +246,7 @@ export function OrderDetailScreen() {
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
                         {cand.seller_factory}
                       </span>
-                      <Badge variant="emerald">Match {cand.match_score}%</Badge>
+                      <Badge variant="emerald">{t(lang, 'matchLabel')} {cand.match_score}%</Badge>
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300">
                       {cand.available_qty} {cand.unit} · {cand.color} {cand.item_name} (
@@ -253,7 +254,7 @@ export function OrderDetailScreen() {
                     </div>
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-indigo-500" />
-                      {cand.distance_km} km away · {cand.location}
+                      {cand.distance_km} {t(lang, 'kmAway')} · {cand.location}
                     </div>
                   </div>
 
@@ -263,8 +264,7 @@ export function OrderDetailScreen() {
                     disabled={reserveMutation.isPending}
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    Reserve {cand.recommended_qty} {cand.unit} & Unblock Stage (
-                    {formatUsd(cand.estimated_cost)})
+                    {t(lang, 'reserveAndUnblock')} ({cand.recommended_qty} {cand.unit} · {formatUsd(cand.estimated_cost)})
                   </Button>
                 </div>
               ))}
@@ -304,18 +304,18 @@ export function OrderDetailScreen() {
                     </span>
                     <Badge variant={stTone}>{stageStatusLabel(lang, stage.status)}</Badge>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      skill: {stage.required_skill}
+                      {t(lang, 'skillPrefix')}: {skillLabel(lang, stage.required_skill)}
                     </span>
                   </div>
 
                   {stage.blocked_reason && (
                     <div className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                      Blocked: {stage.blocked_reason}
+                      {t(lang, 'stageBlocked')}: {stage.blocked_reason}
                     </div>
                   )}
 
                   <div className="text-[11px] text-slate-400">
-                    Planned: {formatDateTimeLabel(stage.planned_start)} →{' '}
+                    {t(lang, 'plannedLabel')}: {formatDateTimeLabel(stage.planned_start)} →{' '}
                     {formatDateTimeLabel(stage.planned_end)}
                   </div>
                 </div>
@@ -349,7 +349,7 @@ export function OrderDetailScreen() {
       {order.notes && (
         <SpotlightCard>
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-            Tech Pack & Order Notes
+            {t(lang, 'techPackNotes')}
           </div>
           <div
             className="rich-html text-xs text-slate-700 dark:text-slate-300"
@@ -362,18 +362,18 @@ export function OrderDetailScreen() {
       <ModalDialog
         open={Boolean(blockingStage)}
         onOpenChange={(o) => !o && setBlockingStage(null)}
-        title="Flag Stage as Blocked"
-        description="Floor managers and Daily Digest will highlight this bottleneck."
+        title={t(lang, 'flagBlockedTitle')}
+        description={t(lang, 'flagBlockedDesc')}
       >
         <div className="space-y-3 text-xs">
           <Input
             value={blockReasonInput}
             onChange={(e) => setBlockReasonInput(e.target.value)}
-            placeholder="Reason for hold..."
+            placeholder={t(lang, 'flagBlockedTitle')}
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setBlockingStage(null)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button
               variant="danger"
@@ -386,7 +386,7 @@ export function OrderDetailScreen() {
                 })
               }
             >
-              Confirm Block
+              {t(lang, 'confirmBlock')}
             </Button>
           </div>
         </div>

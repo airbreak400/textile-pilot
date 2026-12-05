@@ -192,30 +192,37 @@ export function CalendarScreen() {
             {t(lang, 'navCalendar')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            FullCalendar Buyer Calls, Compliance Audits & Export Order Deadlines · Click any date or
-            drag to reschedule
+            {t(lang, 'calendarSubtitle')}
           </p>
         </div>
         <Button variant="primary" onClick={() => setShowCreate(true)}>
           <Plus className="w-3.5 h-3.5" />
-          Schedule Appointment
+          {t(lang, 'scheduleAppointment')}
         </Button>
       </div>
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <Badge variant="indigo">Buyer Calls</Badge>
-        <Badge variant="amber">Factory / OEKO-TEX Audits</Badge>
-        <Badge variant="emerald">Shipments & On-Track Deadlines</Badge>
-        <Badge variant="rose">At-Risk Order Deadlines</Badge>
-        <Badge variant="purple">Floor Milestones</Badge>
+        <Badge variant="indigo">{t(lang, 'legendBuyerCalls')}</Badge>
+        <Badge variant="amber">{t(lang, 'legendAudits')}</Badge>
+        <Badge variant="emerald">{t(lang, 'legendShipments')}</Badge>
+        <Badge variant="rose">{t(lang, 'legendAtRisk')}</Badge>
+        <Badge variant="purple">{t(lang, 'legendMilestones')}</Badge>
       </div>
 
       {/* FullCalendar Surface */}
       <SpotlightCard className="p-4 sm:p-5">
         <FullCalendar
+          key={lang}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           initialView="dayGridMonth"
+          locale={lang}
+          buttonText={{
+            today: t(lang, 'fcToday'),
+            month: t(lang, 'fcMonth'),
+            week: t(lang, 'fcWeek'),
+            list: t(lang, 'fcList'),
+          }}
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
@@ -236,8 +243,8 @@ export function CalendarScreen() {
       <ModalDialog
         open={showCreate}
         onOpenChange={setShowCreate}
-        title="Schedule Buyer or Floor Event"
-        description="Synced across executive overview and FullCalendar views."
+        title={t(lang, 'scheduleEventTitle')}
+        description={t(lang, 'scheduleEventDesc')}
         maxWidthClass="max-w-xl"
       >
         <form
@@ -245,41 +252,41 @@ export function CalendarScreen() {
           className="space-y-3 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1">Event Title</label>
+            <label className="block font-semibold mb-1">{t(lang, 'eventTitle')}</label>
             <Input {...register('title')} />
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Event Category</label>
+              <label className="block font-semibold mb-1">{t(lang, 'eventCategory')}</label>
               <SelectField {...register('kind')}>
-                <option value="buyer_call">Buyer Video Call</option>
-                <option value="sample_review">Sample & Fit Review</option>
-                <option value="factory_audit">Factory / Compliance Audit</option>
-                <option value="shipment">Export Dispatch & Customs</option>
-                <option value="production_milestone">Floor Production Review</option>
+                <option value="buyer_call">{t(lang, 'aptBuyerCall')}</option>
+                <option value="sample_review">{t(lang, 'aptSampleReview')}</option>
+                <option value="factory_audit">{t(lang, 'aptFactoryAudit')}</option>
+                <option value="shipment">{t(lang, 'aptShipment')}</option>
+                <option value="production_milestone">{t(lang, 'aptProductionMilestone')}</option>
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Location / Link</label>
+              <label className="block font-semibold mb-1">{t(lang, 'locationLink')}</label>
               <Input {...register('location')} />
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Start</label>
+              <label className="block font-semibold mb-1">{t(lang, 'startLabel')}</label>
               <Input type="datetime-local" {...register('start_time')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">End</label>
+              <label className="block font-semibold mb-1">{t(lang, 'endLabel')}</label>
               <Input type="datetime-local" {...register('end_time')} />
             </div>
           </div>
           <div>
-            <label className="block font-semibold mb-1">Attendees</label>
+            <label className="block font-semibold mb-1">{t(lang, 'attendees')}</label>
             <Input {...register('attendees')} />
           </div>
           <div>
-            <label className="block font-semibold mb-1">Agenda & Notes (Tiptap)</label>
+            <label className="block font-semibold mb-1">{t(lang, 'agendaNotes')}</label>
             <Controller
               name="notes_html"
               control={control}
@@ -290,11 +297,11 @@ export function CalendarScreen() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={createMutation.isPending}>
               <CalendarIcon className="w-3.5 h-3.5" />
-              Save to Calendar
+              {t(lang, 'saveToCalendar')}
             </Button>
           </div>
         </form>
@@ -304,7 +311,7 @@ export function CalendarScreen() {
       <ModalDialog
         open={Boolean(selectedApt)}
         onOpenChange={(o) => !o && setSelectedApt(null)}
-        title={selectedApt?.title || 'Appointment'}
+        title={selectedApt?.title || t(lang, 'navCalendar')}
         description={selectedApt ? formatDateTimeLabel(selectedApt.start_time) : ''}
       >
         {selectedApt && (
@@ -336,7 +343,7 @@ export function CalendarScreen() {
                 onClick={() => deleteMutation.mutate(selectedApt.id)}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Delete
+                {t(lang, 'delete')}
               </Button>
               <div className="flex gap-2">
                 {selectedApt.order && (
@@ -345,7 +352,7 @@ export function CalendarScreen() {
                     size="sm"
                     onClick={() => navigate(`/orders/${selectedApt.order}`)}
                   >
-                    Open {selectedApt.order_number}
+                    {selectedApt.order_number}
                   </Button>
                 )}
                 {selectedApt.status !== 'completed' && (
@@ -360,7 +367,7 @@ export function CalendarScreen() {
                     }
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Mark Completed
+                    {t(lang, 'markCompleted')}
                   </Button>
                 )}
               </div>

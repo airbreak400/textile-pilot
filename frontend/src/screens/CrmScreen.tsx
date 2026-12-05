@@ -52,7 +52,7 @@ import {
   SelectField,
 } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
-import { t } from '../i18n';
+import { clientTierLabel, dealStageLabel, productLabel, t } from '../i18n';
 import { formatShortDate, formatUsd } from '../lib/utils';
 import type { Client, CrmDeal, DealStage } from '../types';
 
@@ -97,11 +97,13 @@ type ClientFormValues = z.infer<typeof clientSchema>;
 
 function DraggableDealCard({
   deal,
+  lang,
   onInspect,
   onConvert,
   isConverting,
 }: {
   deal: CrmDeal;
+  lang: 'en' | 'uz' | 'ru';
   onInspect: () => void;
   onConvert: () => void;
   isConverting: boolean;
@@ -154,20 +156,20 @@ function DraggableDealCard({
             {formatUsd(deal.estimated_value_usd)}
           </span>
           <span className="font-mono text-[11px] text-slate-400">
-            {deal.probability_pct}% · {deal.estimated_qty.toLocaleString()} pcs
+            {deal.probability_pct}% · {deal.estimated_qty.toLocaleString()} {t(lang, 'pcs')}
           </span>
         </div>
 
         {deal.next_action && (
           <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:bg-slate-900/80 dark:text-slate-300 line-clamp-2">
-            Next: {deal.next_action}
+            {t(lang, 'nextPrefix')}: {deal.next_action}
           </div>
         )}
       </div>
 
       <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
         <span className="text-[10px] text-slate-400">
-          Close {formatShortDate(deal.expected_close_date)}
+          {t(lang, 'closePrefix')} {formatShortDate(deal.expected_close_date)}
         </span>
         {deal.converted_order_number ? (
           <Badge variant="emerald">{deal.converted_order_number}</Badge>
@@ -179,7 +181,7 @@ function DraggableDealCard({
             className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-500 cursor-pointer dark:text-indigo-400"
           >
             <Rocket className="w-3 h-3" />
-            Convert Order
+            {t(lang, 'convertOrder')}
           </button>
         )}
       </div>
@@ -191,6 +193,7 @@ function DealStageColumn({
   stage,
   label,
   deals,
+  lang,
   onInspect,
   onConvert,
   isConverting,
@@ -198,6 +201,7 @@ function DealStageColumn({
   stage: DealStage;
   label: string;
   deals: CrmDeal[];
+  lang: 'en' | 'uz' | 'ru';
   onInspect: (d: CrmDeal) => void;
   onConvert: (d: CrmDeal) => void;
   isConverting: boolean;
@@ -228,6 +232,7 @@ function DealStageColumn({
           <DraggableDealCard
             key={d.id}
             deal={d}
+            lang={lang}
             onInspect={() => onInspect(d)}
             onConvert={() => onConvert(d)}
             isConverting={isConverting}
@@ -371,7 +376,7 @@ export function CrmScreen() {
     () => [
       {
         accessorKey: 'name',
-        header: 'Buyer Company',
+        header: t(lang, 'buyerCompany'),
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
             <span
@@ -394,7 +399,7 @@ export function CrmScreen() {
       },
       {
         accessorKey: 'company_tier',
-        header: 'Account Tier',
+        header: t(lang, 'accountTier'),
         cell: ({ row }) => {
           const tier = row.original.company_tier || 'growth';
           const v =
@@ -405,12 +410,12 @@ export function CrmScreen() {
               : tier === 'prospect'
               ? 'amber'
               : 'default';
-          return <Badge variant={v}>{tier.toUpperCase()}</Badge>;
+          return <Badge variant={v}>{clientTierLabel(lang, tier)}</Badge>;
         },
       },
       {
         accessorKey: 'contact',
-        header: 'Primary Buyer',
+        header: t(lang, 'primaryBuyer'),
         cell: ({ row }) => (
           <div className="space-y-0.5 text-xs">
             <div className="font-medium text-slate-800 dark:text-slate-200">
@@ -426,14 +431,16 @@ export function CrmScreen() {
       },
       {
         accessorKey: 'payment_terms_days',
-        header: 'Payment Terms',
+        header: t(lang, 'paymentTerms'),
         cell: ({ row }) => (
-          <span className="font-mono text-xs">Net {row.original.payment_terms_days}d</span>
+          <span className="font-mono text-xs">
+            Net {row.original.payment_terms_days}{t(lang, 'daysShort')}
+          </span>
         ),
       },
       {
         accessorKey: 'annual_volume_usd',
-        header: 'Annual Volume',
+        header: t(lang, 'annualVolumeCol'),
         cell: ({ row }) => (
           <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
             {formatUsd(row.original.annual_volume_usd)}
@@ -441,11 +448,11 @@ export function CrmScreen() {
         ),
       },
     ],
-    []
+    [lang]
   );
 
   const stageChartData = PIPELINE_STAGES.map((st) => ({
-    stage: st.label,
+    stage: dealStageLabel(lang, st.id),
     Value: deals
       .filter((d) => d.stage === st.id)
       .reduce((acc, d) => acc + Number(d.estimated_value_usd || 0), 0),
@@ -468,17 +475,17 @@ export function CrmScreen() {
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t(lang, 'navCrm')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            B2B Apparel Export Pipeline, Buyer Accounts & 1-click Deal-to-Production Conversion
+            {t(lang, 'crmSubtitle')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => setShowNewClient(true)}>
             <Building2 className="w-3.5 h-3.5" />
-            New Buyer Account
+            {t(lang, 'newBuyerAccount')}
           </Button>
           <Button variant="primary" onClick={() => setShowNewDeal(true)}>
             <Plus className="w-3.5 h-3.5" />
-            New Export Deal
+            {t(lang, 'newExportDeal')}
           </Button>
         </div>
       </div>
@@ -486,25 +493,25 @@ export function CrmScreen() {
       {/* CRM KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <SpotlightCard>
-          <div className="text-xs text-slate-500">Gross Deal Pipeline</div>
+          <div className="text-xs text-slate-500">{t(lang, 'grossPipeline')}</div>
           <div className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
             <NumberTicker value={totalPipeline} prefix="$" />
           </div>
         </SpotlightCard>
         <SpotlightCard>
-          <div className="text-xs text-slate-500">Probability-Weighted</div>
+          <div className="text-xs text-slate-500">{t(lang, 'weightedForecast')}</div>
           <div className="mt-1 text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
             <NumberTicker value={Math.round(weightedPipeline)} prefix="$" />
           </div>
         </SpotlightCard>
         <SpotlightCard>
-          <div className="text-xs text-slate-500">Active Buyer Accounts</div>
+          <div className="text-xs text-slate-500">{t(lang, 'activeBuyerAccounts')}</div>
           <div className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
             <NumberTicker value={clients.length} />
           </div>
         </SpotlightCard>
         <SpotlightCard>
-          <div className="text-xs text-slate-500">Annual Contracted Volume</div>
+          <div className="text-xs text-slate-500">{t(lang, 'annualVolume')}</div>
           <div className="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
             <NumberTicker value={annualClientVolume} prefix="$" />
           </div>
@@ -519,19 +526,19 @@ export function CrmScreen() {
         tabs={[
           {
             id: 'pipeline',
-            label: 'Deals Kanban',
+            label: t(lang, 'tabDealsKanban'),
             icon: <Kanban className="w-3.5 h-3.5" />,
             count: deals.length,
           },
           {
             id: 'clients',
-            label: 'Buyer Accounts',
+            label: t(lang, 'tabBuyerAccounts'),
             icon: <Users className="w-3.5 h-3.5" />,
             count: clients.length,
           },
           {
             id: 'corridors',
-            label: 'Global Export Map & Funnel',
+            label: t(lang, 'tabExportMap'),
             icon: <Globe2 className="w-3.5 h-3.5" />,
           },
         ]}
@@ -545,8 +552,9 @@ export function CrmScreen() {
               <DealStageColumn
                 key={st.id}
                 stage={st.id}
-                label={st.label}
+                label={dealStageLabel(lang, st.id)}
                 deals={deals.filter((d) => d.stage === st.id)}
+                lang={lang}
                 onInspect={setSelectedDeal}
                 onConvert={(d) => convertMutation.mutate(d.id)}
                 isConverting={convertMutation.isPending}
@@ -562,7 +570,7 @@ export function CrmScreen() {
           data={clients}
           columns={clientColumns}
           fuseKeys={['name', 'country', 'city', 'contact', 'email', 'company_tier']}
-          searchPlaceholder="Fuzzy search buyer company, city, contact, or tier..."
+          searchPlaceholder={t(lang, 'buyerSearchPlaceholder')}
         />
       )}
 
@@ -584,7 +592,7 @@ export function CrmScreen() {
           </div>
           <SpotlightCard className="lg:col-span-5 space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Pipeline Value by Deal Stage (USD)
+              {t(lang, 'pipelineByStageTitle')}
             </h3>
             <div className="h-[310px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -632,19 +640,19 @@ export function CrmScreen() {
           <div className="space-y-4 text-xs">
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
-                <div className="text-slate-400">Deal Value</div>
+                <div className="text-slate-400">{t(lang, 'dealValue')}</div>
                 <div className="mt-0.5 font-mono text-base font-extrabold text-emerald-600">
                   {formatUsd(selectedDeal.estimated_value_usd)}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
-                <div className="text-slate-400">Volume</div>
+                <div className="text-slate-400">{t(lang, 'volumeLabel')}</div>
                 <div className="mt-0.5 font-mono text-base font-bold">
-                  {selectedDeal.estimated_qty.toLocaleString()} pcs
+                  {selectedDeal.estimated_qty.toLocaleString()} {t(lang, 'pcs')}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
-                <div className="text-slate-400">Win Probability</div>
+                <div className="text-slate-400">{t(lang, 'winProbability')}</div>
                 <div className="mt-0.5 font-mono text-base font-bold text-indigo-500">
                   {selectedDeal.probability_pct}%
                 </div>
@@ -664,14 +672,14 @@ export function CrmScreen() {
               )}
               <span className="inline-flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-indigo-500" />
-                Close: {formatShortDate(selectedDeal.expected_close_date)}
+                {t(lang, 'closePrefix')}: {formatShortDate(selectedDeal.expected_close_date)}
               </span>
             </div>
 
             {selectedDeal.notes_html && (
               <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Buyer & Compliance Notes
+                  {t(lang, 'buyerComplianceNotes')}
                 </div>
                 <div
                   className="rich-html text-slate-700 dark:text-slate-300"
@@ -682,14 +690,14 @@ export function CrmScreen() {
 
             <div className="flex items-center justify-between pt-2">
               <Button variant="outline" onClick={() => navigate('/calendar')}>
-                Schedule Buyer Call
+                {t(lang, 'scheduleBuyerCall')}
               </Button>
               {selectedDeal.converted_order ? (
                 <Button
                   variant="primary"
                   onClick={() => navigate(`/orders/${selectedDeal.converted_order}`)}
                 >
-                  Open {selectedDeal.converted_order_number} <ArrowRight className="w-3.5 h-3.5" />
+                  {selectedDeal.converted_order_number} <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               ) : (
                 <Button
@@ -698,7 +706,7 @@ export function CrmScreen() {
                   onClick={() => convertMutation.mutate(selectedDeal.id)}
                 >
                   <Rocket className="w-3.5 h-3.5" />
-                  Convert to Scheduled Production Order
+                  {t(lang, 'convertScheduledOrder')}
                 </Button>
               )}
             </div>
@@ -710,8 +718,8 @@ export function CrmScreen() {
       <ModalDialog
         open={showNewDeal}
         onOpenChange={setShowNewDeal}
-        title="New Export Opportunity"
-        description="Track inbound RFQs, sample shipments, and LC negotiations."
+        title={t(lang, 'newDealTitle')}
+        description={t(lang, 'newDealDesc')}
         maxWidthClass="max-w-xl"
       >
         <form
@@ -719,7 +727,7 @@ export function CrmScreen() {
           className="space-y-3 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1">Opportunity Title</label>
+            <label className="block font-semibold mb-1">{t(lang, 'opportunityTitle')}</label>
             <Input {...dealForm.register('title')} />
             {dealForm.formState.errors.title && (
               <p className="text-rose-500 mt-1">{dealForm.formState.errors.title.message}</p>
@@ -727,74 +735,74 @@ export function CrmScreen() {
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Buyer Company</label>
+              <label className="block font-semibold mb-1">{t(lang, 'buyerCompany')}</label>
               <Input {...dealForm.register('buyer_company')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Country</label>
+              <label className="block font-semibold mb-1">{t(lang, 'country')}</label>
               <Input {...dealForm.register('buyer_country')} />
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Contact Person</label>
+              <label className="block font-semibold mb-1">{t(lang, 'contactPerson')}</label>
               <Input {...dealForm.register('contact_person')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Contact Email</label>
+              <label className="block font-semibold mb-1">{t(lang, 'contactEmail')}</label>
               <Input type="email" {...dealForm.register('contact_email')} />
             </div>
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Product Line</label>
+              <label className="block font-semibold mb-1">{t(lang, 'productLine')}</label>
               <SelectField {...dealForm.register('product')}>
                 {(productsQuery.data || []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {productLabel(lang, p.name, p.name_uz)}
                   </option>
                 ))}
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Stage</label>
+              <label className="block font-semibold mb-1">{t(lang, 'stageLabel')}</label>
               <SelectField {...dealForm.register('stage')}>
                 {PIPELINE_STAGES.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.label}
+                    {dealStageLabel(lang, s.id)}
                   </option>
                 ))}
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Priority</label>
+              <label className="block font-semibold mb-1">{t(lang, 'priorityLabel')}</label>
               <SelectField {...dealForm.register('priority')}>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
+                <option value="high">{t(lang, 'priorityHigh')}</option>
+                <option value="medium">{t(lang, 'priorityMedium')}</option>
+                <option value="low">{t(lang, 'priorityLow')}</option>
               </SelectField>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Est. Qty (pcs)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'estQty')}</label>
               <Input type="number" {...dealForm.register('estimated_qty')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Est. Value (USD)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'estValueUsd')}</label>
               <Input type="number" {...dealForm.register('estimated_value_usd')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Target Close</label>
+              <label className="block font-semibold mb-1">{t(lang, 'targetClose')}</label>
               <Input type="date" {...dealForm.register('expected_close_date')} />
             </div>
           </div>
           <div>
-            <label className="block font-semibold mb-1">Next Action</label>
+            <label className="block font-semibold mb-1">{t(lang, 'nextAction')}</label>
             <Input {...dealForm.register('next_action')} />
           </div>
           <div>
-            <label className="block font-semibold mb-1">Rich Negotiation Notes (Tiptap)</label>
+            <label className="block font-semibold mb-1">{t(lang, 'richNegotiationNotes')}</label>
             <Controller
               name="notes_html"
               control={dealForm.control}
@@ -805,10 +813,10 @@ export function CrmScreen() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowNewDeal(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={createDealMutation.isPending}>
-              Create Deal
+              {t(lang, 'createDeal')}
             </Button>
           </div>
         </form>
@@ -818,68 +826,68 @@ export function CrmScreen() {
       <ModalDialog
         open={showNewClient}
         onOpenChange={setShowNewClient}
-        title="New Export Buyer Account"
-        description="Register an international retail or wholesale buyer in the CRM directory."
+        title={t(lang, 'newClientTitle')}
+        description={t(lang, 'newClientDesc')}
       >
         <form
           onSubmit={clientForm.handleSubmit((vals) => createClientMutation.mutate(vals))}
           className="space-y-3 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1">Company Name</label>
+            <label className="block font-semibold mb-1">{t(lang, 'companyName')}</label>
             <Input {...clientForm.register('name')} placeholder="e.g. Hanseatic Knitwear GmbH" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Country</label>
+              <label className="block font-semibold mb-1">{t(lang, 'country')}</label>
               <Input {...clientForm.register('country')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">City</label>
+              <label className="block font-semibold mb-1">{t(lang, 'city')}</label>
               <Input {...clientForm.register('city')} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Primary Contact</label>
+              <label className="block font-semibold mb-1">{t(lang, 'primaryContact')}</label>
               <Input {...clientForm.register('contact')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Account Tier</label>
+              <label className="block font-semibold mb-1">{t(lang, 'accountTier')}</label>
               <SelectField {...clientForm.register('company_tier')}>
-                <option value="vip">VIP Strategic</option>
-                <option value="enterprise">Enterprise</option>
-                <option value="growth">Growth</option>
-                <option value="prospect">Prospect</option>
+                <option value="vip">{t(lang, 'tierVip')}</option>
+                <option value="enterprise">{t(lang, 'tierEnterprise')}</option>
+                <option value="growth">{t(lang, 'tierGrowth')}</option>
+                <option value="prospect">{t(lang, 'tierProspect')}</option>
               </SelectField>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Email</label>
+              <label className="block font-semibold mb-1">{t(lang, 'email')}</label>
               <Input type="email" {...clientForm.register('email')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Phone</label>
+              <label className="block font-semibold mb-1">{t(lang, 'phone')}</label>
               <Input {...clientForm.register('phone')} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Payment Terms (days)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'paymentTermsDays')}</label>
               <Input type="number" {...clientForm.register('payment_terms_days')} />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Est. Annual Volume ($)</label>
+              <label className="block font-semibold mb-1">{t(lang, 'estAnnualVolume')}</label>
               <Input type="number" {...clientForm.register('annual_volume_usd')} />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowNewClient(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={createClientMutation.isPending}>
-              Save Buyer Account
+              {t(lang, 'saveBuyerAccount')}
             </Button>
           </div>
         </form>

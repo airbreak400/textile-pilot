@@ -29,7 +29,7 @@ import {
   SelectField,
 } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
-import { pickLang, t } from '../i18n';
+import { pickLang, shiftLabel, skillLabel, t } from '../i18n';
 import type { Worker } from '../types';
 
 const workerSchema = z.object({
@@ -97,7 +97,7 @@ export function WorkforceScreen() {
     () => [
       {
         accessorKey: 'name',
-        header: 'Specialist',
+        header: t(lang, 'specialist'),
         cell: ({ row }) => (
           <span className="font-semibold text-slate-900 dark:text-slate-100">
             {row.original.name}
@@ -106,27 +106,30 @@ export function WorkforceScreen() {
       },
       {
         accessorKey: 'skill',
-        header: 'Skill Line',
+        header: t(lang, 'skillLine'),
         cell: ({ row }) => (
           <Badge variant={row.original.skill === 'sewing' ? 'indigo' : 'default'}>
-            {row.original.skill.replace('_', ' ')}
+            {skillLabel(lang, row.original.skill)}
           </Badge>
         ),
       },
       {
         accessorKey: 'shift',
-        header: 'Shift',
+        header: t(lang, 'shift'),
         cell: ({ row }) => (
-          <span className="capitalize text-slate-600 dark:text-slate-300">
-            {row.original.shift}
+          <span className="text-slate-600 dark:text-slate-300">
+            {shiftLabel(lang, row.original.shift)}
           </span>
         ),
       },
       {
         accessorKey: 'available_hours_per_week',
-        header: 'Weekly Hours',
+        header: t(lang, 'weeklyHours'),
         cell: ({ row }) => (
-          <span className="font-mono font-semibold">{row.original.available_hours_per_week}h</span>
+          <span className="font-mono font-semibold">
+            {row.original.available_hours_per_week}
+            {t(lang, 'hoursShort')}
+          </span>
         ),
       },
       {
@@ -146,7 +149,7 @@ export function WorkforceScreen() {
         ),
       },
     ],
-    []
+    [lang]
   );
 
   if (gapsQuery.isLoading || !gapsQuery.data) {
@@ -176,7 +179,7 @@ export function WorkforceScreen() {
             {t(lang, 'workforceTitle')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {data.total_workers} active specialists · 4-week demand vs supply capacity engine
+            {data.total_workers} {t(lang, 'workforceSubtitle')}
           </p>
         </div>
         <Button variant="primary" onClick={() => setShowAddModal(true)}>
@@ -208,7 +211,8 @@ export function WorkforceScreen() {
                   </span>
                   <span className="text-slate-500 mr-2">({g.week_label})</span>
                   <Badge variant="rose">
-                    {g.demand_hours}h demand vs {g.supply_hours}h supply (-{g.shortfall_hours}h)
+                    {g.demand_hours}{t(lang, 'hoursShort')} {t(lang, 'demandHours').toLowerCase()} /{' '}
+                    {g.supply_hours}{t(lang, 'hoursShort')} {t(lang, 'supplyHours').toLowerCase()} (-{g.shortfall_hours}{t(lang, 'hoursShort')})
                   </Badge>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -234,7 +238,7 @@ export function WorkforceScreen() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Weekly Skill Demand vs Supply Hours
+              {t(lang, 'weeklySkillChartTitle')}
             </h3>
             <p className="text-xs text-slate-500">
               {activeWeek.start_date} → {activeWeek.end_date}
@@ -267,8 +271,8 @@ export function WorkforceScreen() {
                 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Demand" fill="#4f46e5" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="Supply" fill="#94a3b8" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="Demand" name={t(lang, 'demandHours')} fill="#4f46e5" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="Supply" name={t(lang, 'supplyHours')} fill="#94a3b8" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -278,13 +282,13 @@ export function WorkforceScreen() {
       <div className="space-y-2">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Users className="w-4 h-4 text-indigo-500" />
-          Floor Specialists Roster
+          {t(lang, 'rosterTitle')}
         </h3>
         <DataTable
           data={workersQuery.data || []}
           columns={workerColumns}
           fuseKeys={['name', 'skill', 'shift']}
-          searchPlaceholder="Search specialist name, skill, or shift..."
+          searchPlaceholder={t(lang, 'workerSearchPlaceholder')}
           pageSize={8}
         />
       </div>
@@ -294,47 +298,47 @@ export function WorkforceScreen() {
         open={showAddModal}
         onOpenChange={setShowAddModal}
         title={t(lang, 'addWorker')}
-        description="Assign an operator to immediately recalculate weekly line capacity."
+        description={t(lang, 'addWorkerDesc')}
       >
         <form
           onSubmit={handleSubmit((vals) => addWorkerMutation.mutate(vals))}
           className="space-y-3.5 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1">Full Name</label>
+            <label className="block font-semibold mb-1">{t(lang, 'fullName')}</label>
             <Input {...register('name')} placeholder="e.g. Nigora Karimova" />
             {errors.name && <p className="text-rose-500 mt-1">{errors.name.message}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Skill Line</label>
+              <label className="block font-semibold mb-1">{t(lang, 'skillLine')}</label>
               <SelectField {...register('skill')}>
-                <option value="sewing">Sewing & Assembly</option>
-                <option value="knitting">Knitting</option>
-                <option value="cutting">Pattern & Cutting</option>
-                <option value="dyeing_finishing">Dyeing & Finishing</option>
-                <option value="quality_packing">QC & Export Packing</option>
+                <option value="sewing">{t(lang, 'skillSewing')}</option>
+                <option value="knitting">{t(lang, 'skillKnitting')}</option>
+                <option value="cutting">{t(lang, 'skillCutting')}</option>
+                <option value="dyeing_finishing">{t(lang, 'skillDyeing')}</option>
+                <option value="quality_packing">{t(lang, 'skillQuality')}</option>
               </SelectField>
             </div>
             <div>
-              <label className="block font-semibold mb-1">Shift</label>
+              <label className="block font-semibold mb-1">{t(lang, 'shift')}</label>
               <SelectField {...register('shift')}>
-                <option value="day">Day Shift</option>
-                <option value="evening">Evening Shift</option>
-                <option value="flexible">Flexible</option>
+                <option value="day">{t(lang, 'shiftDay')}</option>
+                <option value="evening">{t(lang, 'shiftEvening')}</option>
+                <option value="flexible">{t(lang, 'shiftFlexible')}</option>
               </SelectField>
             </div>
           </div>
           <div>
-            <label className="block font-semibold mb-1">Available Hours / Week</label>
+            <label className="block font-semibold mb-1">{t(lang, 'availableHoursWeek')}</label>
             <Input type="number" {...register('available_hours_per_week')} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
-              Cancel
+              {t(lang, 'cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={addWorkerMutation.isPending}>
-              Add Specialist
+              {t(lang, 'addSpecialist')}
             </Button>
           </div>
         </form>

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Briefcase,
   Calendar,
@@ -9,6 +9,8 @@ import {
   LayoutDashboard,
   Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Repeat,
   RotateCcw,
   Search,
@@ -73,9 +75,18 @@ export function App() {
     isResetting,
   } = useAppPreferences();
 
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    const saved = localStorage.getItem('tp_sidebar_open');
+    return saved !== 'false';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('tp_sidebar_open', String(sidebarOpen));
+  }, [sidebarOpen]);
+
   const navGroups = [
     {
-      heading: 'Operations Tower',
+      heading: t(lang, 'navGroupOperations'),
       items: [
         { path: '/', labelKey: 'navDashboard', icon: LayoutDashboard },
         { path: '/orders', labelKey: 'navOrders', icon: Package },
@@ -84,7 +95,7 @@ export function App() {
       ],
     },
     {
-      heading: 'CRM & Product Studio',
+      heading: t(lang, 'navGroupCrm'),
       items: [
         { path: '/crm', labelKey: 'navCrm', icon: Briefcase },
         { path: '/calendar', labelKey: 'navCalendar', icon: Calendar },
@@ -92,7 +103,7 @@ export function App() {
       ],
     },
     {
-      heading: 'Network & Growth',
+      heading: t(lang, 'navGroupNetwork'),
       items: [
         { path: '/exchange', labelKey: 'navExchange', icon: Repeat },
         { path: '/advisor', labelKey: 'navAdvisor', icon: Compass },
@@ -106,24 +117,41 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 flex flex-col lg:flex-row transition-colors">
-      {/* Desktop Executive Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 z-30 border-r border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#090D1A]/95">
-        <div
-          onClick={() => navigate('/')}
-          className="px-5 py-5 flex items-center gap-2.5 cursor-pointer"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-600/25">
-            <FactoryIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {t(lang, 'appTitle')}
+    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 flex flex-col lg:flex-row transition-colors">
+      {/* Desktop Executive Sidebar (Collapsible) */}
+      <aside
+        className={cn(
+          'hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#090D1A]/95 transition-transform duration-200 ease-out',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        )}
+      >
+        <div className="px-4 py-4 flex items-center justify-between gap-2">
+          <div
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2.5 cursor-pointer min-w-0"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-600/25">
+              <FactoryIcon className="w-4 h-4" />
             </div>
-            <div className="text-[10px] font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Control Tower + CRM
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                {t(lang, 'appTitle')}
+              </div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 truncate">
+                {t(lang, 'appSubtitle')}
+              </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            title={t(lang, 'hideSidebar')}
+            aria-label={t(lang, 'hideSidebar')}
+            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer transition"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
         </div>
 
         <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">
@@ -178,12 +206,30 @@ export function App() {
       </aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-h-screen pb-16 lg:pb-0">
+      <div
+        className={cn(
+          'flex-1 min-w-0 w-full flex flex-col min-h-screen pb-16 lg:pb-0 transition-[padding] duration-200 ease-out',
+          sidebarOpen ? 'lg:pl-60' : 'lg:pl-0'
+        )}
+      >
         {/* Top Command Header */}
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 sm:px-6 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#060913]/85 bg-dot-grid">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <h1 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((v) => !v)}
+              title={sidebarOpen ? t(lang, 'hideSidebar') : t(lang, 'showSidebar')}
+              aria-label={sidebarOpen ? t(lang, 'hideSidebar') : t(lang, 'showSidebar')}
+              className="hidden lg:inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 transition cursor-pointer dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-indigo-400"
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+            <h1 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
               {factory?.name || 'Nurafshon Trikotaj'}
               <span className="ml-2 font-normal text-slate-400">
                 {factory?.region || 'Namangan'}
@@ -199,7 +245,7 @@ export function App() {
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 hover:border-indigo-300 hover:text-slate-800 transition cursor-pointer dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-indigo-500/50 dark:hover:text-slate-200"
             >
               <Search className="w-3.5 h-3.5 text-indigo-500" />
-              <span className="hidden sm:inline">Spotlight Search</span>
+              <span className="hidden sm:inline">{t(lang, 'spotlightSearch')}</span>
               <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-mono border border-slate-200 dark:bg-slate-800 dark:border-slate-700">
                 ⌘K
               </kbd>
@@ -240,7 +286,7 @@ export function App() {
         </header>
 
         {/* Animated Route Viewport */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 overflow-x-hidden">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

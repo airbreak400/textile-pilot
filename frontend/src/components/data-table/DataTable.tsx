@@ -20,6 +20,8 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useAppPreferences } from '../../context/AppPreferencesContext';
+import { t } from '../../i18n';
 import { cn } from '../../lib/utils';
 import { Button, Input } from '../ui/primitives';
 
@@ -38,12 +40,13 @@ export function DataTable<TData extends object>({
   data,
   columns,
   fuseKeys,
-  searchPlaceholder = 'Fuzzy search records...',
+  searchPlaceholder,
   onRowClick,
   toolbarRight,
   pageSize = 8,
-  emptyMessage = 'No matching records found.',
+  emptyMessage,
 }: DataTableProps<TData>) {
+  const { lang } = useAppPreferences();
   const [query, setQuery] = useState('');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -95,12 +98,12 @@ export function DataTable<TData extends object>({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
+            placeholder={searchPlaceholder || t(lang, 'searchPlaceholder')}
             className="pl-8"
           />
           {query && (
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-indigo-500">
-              {filteredData.length} hit{filteredData.length === 1 ? '' : 's'}
+              {filteredData.length} {t(lang, 'hits')}
             </span>
           )}
         </div>
@@ -111,7 +114,7 @@ export function DataTable<TData extends object>({
             <DropdownMenu.Trigger asChild>
               <Button variant="outline" size="sm">
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                Columns
+                {t(lang, 'columns')}
               </Button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
@@ -196,7 +199,7 @@ export function DataTable<TData extends object>({
                     colSpan={columns.length}
                     className="px-4 py-10 text-center text-xs text-slate-400"
                   >
-                    {emptyMessage}
+                    {emptyMessage || t(lang, 'noRecords')}
                   </td>
                 </tr>
               ) : (
@@ -225,8 +228,8 @@ export function DataTable<TData extends object>({
         {table.getPageCount() > 1 && (
           <div className="flex items-center justify-between border-t border-slate-200/80 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <span>
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()} ·{' '}
-              {filteredData.length} total
+              {t(lang, 'pageOf')} {table.getState().pagination.pageIndex + 1} {t(lang, 'of')}{' '}
+              {table.getPageCount()} · {filteredData.length} {t(lang, 'total')}
             </span>
             <div className="flex items-center gap-1.5">
               <Button

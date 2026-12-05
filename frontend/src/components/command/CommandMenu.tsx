@@ -21,7 +21,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import { useAppPreferences } from '../../context/AppPreferencesContext';
-import { t } from '../../i18n';
+import { productLabel, statusLabel, t } from '../../i18n';
 import { formatUsd } from '../../lib/utils';
 
 export function CommandMenu() {
@@ -149,7 +149,7 @@ export function CommandMenu() {
           <Command.List className="max-h-[380px] overflow-y-auto p-2 space-y-2 text-xs">
             {/* Navigation */}
             <Command.Group
-              heading="Navigation"
+              heading={t(lang, 'cmdGroupNavigation')}
               className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-slate-400"
             >
               {navActions
@@ -177,7 +177,7 @@ export function CommandMenu() {
             {/* Fuzzy Orders */}
             {fuzzyResults.orders.length > 0 && (
               <Command.Group
-                heading="Production Orders (Fuse.js)"
+                heading={t(lang, 'cmdGroupOrders')}
                 className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-slate-400"
               >
                 {fuzzyResults.orders.map((ord) => (
@@ -189,9 +189,13 @@ export function CommandMenu() {
                     <div>
                       <span className="font-mono font-semibold mr-2">{ord.order_number}</span>
                       <span>{ord.client_name}</span>
-                      <span className="text-slate-400 ml-1.5">· {ord.product_name}</span>
+                      <span className="text-slate-400 ml-1.5">
+                        · {productLabel(lang, ord.product_name, ord.product_name_uz)}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-semibold uppercase">{ord.status}</span>
+                    <span className="text-[10px] font-semibold uppercase">
+                      {statusLabel(lang, ord.status)}
+                    </span>
                   </Command.Item>
                 ))}
               </Command.Group>
@@ -200,7 +204,7 @@ export function CommandMenu() {
             {/* Fuzzy CRM Deals */}
             {fuzzyResults.deals.length > 0 && (
               <Command.Group
-                heading="CRM Deals Pipeline"
+                heading={t(lang, 'cmdGroupDeals')}
                 className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-slate-400"
               >
                 {fuzzyResults.deals.map((deal) => (
@@ -224,7 +228,7 @@ export function CommandMenu() {
             {/* Products */}
             {fuzzyResults.products.length > 0 && (
               <Command.Group
-                heading="Product Studio Catalog"
+                heading={t(lang, 'cmdGroupProducts')}
                 className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-slate-400"
               >
                 {fuzzyResults.products.map((prod) => (
@@ -237,7 +241,9 @@ export function CommandMenu() {
                       <span className="font-mono text-[11px] mr-2 text-indigo-500">
                         {prod.sku || `PRD-${prod.id}`}
                       </span>
-                      <span className="font-medium">{prod.name}</span>
+                      <span className="font-medium">
+                        {productLabel(lang, prod.name, prod.name_uz)}
+                      </span>
                     </div>
                     <span className="text-slate-400">{prod.gsm} GSM</span>
                   </Command.Item>
@@ -247,7 +253,7 @@ export function CommandMenu() {
 
             {/* Quick Preferences & Actions */}
             <Command.Group
-              heading="Quick Actions"
+              heading={t(lang, 'cmdGroupActions')}
               className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-slate-400"
             >
               <Command.Item
@@ -256,7 +262,7 @@ export function CommandMenu() {
               >
                 <span className="flex items-center gap-2.5 font-medium">
                   {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                  Switch to {theme === 'dark' ? 'Executive Light' : 'Aceternity Dark'} Mode
+                  {theme === 'dark' ? t(lang, 'cmdSwitchLight') : t(lang, 'cmdSwitchDark')}
                 </span>
               </Command.Item>
               {(['en', 'uz', 'ru'] as const).map((code) => (
@@ -267,7 +273,7 @@ export function CommandMenu() {
                 >
                   <span className="flex items-center gap-2.5 font-medium">
                     <Globe className="w-3.5 h-3.5" />
-                    Switch Language: {code.toUpperCase()}
+                    {t(lang, 'cmdSwitchLang')}: {code.toUpperCase()}
                   </span>
                 </Command.Item>
               ))}

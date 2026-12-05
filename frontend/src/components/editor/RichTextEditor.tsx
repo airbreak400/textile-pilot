@@ -11,6 +11,8 @@ import {
   ListOrdered,
   Underline as UnderlineIcon,
 } from 'lucide-react';
+import { useAppPreferences } from '../../context/AppPreferencesContext';
+import { t } from '../../i18n';
 import { cn } from '../../lib/utils';
 
 interface RichTextEditorProps {
@@ -23,15 +25,16 @@ interface RichTextEditorProps {
 export function RichTextEditor({
   value,
   onChange,
-  placeholder = 'Write technical specifications, OEKO-TEX compliance notes, or buyer terms...',
+  placeholder,
   className,
 }: RichTextEditorProps) {
+  const { lang } = useAppPreferences();
   const editor = useEditor({
     extensions: [
       StarterKit,
       Underline,
       Placeholder.configure({
-        placeholder,
+        placeholder: placeholder || t(lang, 'richEditorPlaceholder'),
       }),
     ],
     content: value,

@@ -87,11 +87,11 @@ export function MarketAdvisorScreen() {
             {t(lang, 'advisorTitle')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Moving Uzbek mills up the value chain from $3.40/kg raw yarn to EU GSP+ finished apparel
+            {t(lang, 'advisorSubtitle')}
           </p>
         </div>
         <Badge variant="indigo">
-          {t(lang, 'dataAsOf')} {data.data_as_of} · Stat.uz Macro
+          {t(lang, 'dataAsOf')} {data.data_as_of} · Stat.uz
         </Badge>
       </div>
 
@@ -100,24 +100,24 @@ export function MarketAdvisorScreen() {
         <SpotlightCard className="lg:col-span-5 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Compass className="w-4 h-4 text-indigo-500" />
-            Factory Capability Simulator
+            {t(lang, 'factorySimulator')}
           </h3>
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div>
-              <label className="block text-slate-500 mb-1">Monthly Capacity (pcs)</label>
+              <label className="block text-slate-500 mb-1">{t(lang, 'monthlyCapacityPcs')}</label>
               <Input value={capacity} onChange={(e) => setCapacity(e.target.value)} />
             </div>
             <div>
-              <label className="block text-slate-500 mb-1">Certifications</label>
+              <label className="block text-slate-500 mb-1">{t(lang, 'certifications')}</label>
               <Input value={certsText} onChange={(e) => setCertsText(e.target.value)} />
             </div>
           </div>
           <div className="text-xs">
-            <label className="block text-slate-500 mb-1">Installed Machinery</label>
+            <label className="block text-slate-500 mb-1">{t(lang, 'installedMachinery')}</label>
             <Input value={machinesText} onChange={(e) => setMachinesText(e.target.value)} />
           </div>
           <div className="text-xs">
-            <label className="block text-slate-500 mb-1">Fabrics Handled</label>
+            <label className="block text-slate-500 mb-1">{t(lang, 'fabricsHandled')}</label>
             <Input value={fabricsText} onChange={(e) => setFabricsText(e.target.value)} />
           </div>
           <Button
@@ -126,14 +126,14 @@ export function MarketAdvisorScreen() {
             disabled={runMutation.isPending}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            {runMutation.isPending ? 'Analyzing...' : t(lang, 'runAdvisor')}
+            {runMutation.isPending ? t(lang, 'analyzing') : t(lang, 'runAdvisor')}
           </Button>
         </SpotlightCard>
 
         <SpotlightCard className="lg:col-span-7 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-500" />
-            Uzbekistan Textile Export Share % vs YoY Growth %
+            {t(lang, 'uzExportChartTitle')}
           </h3>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -151,15 +151,15 @@ export function MarketAdvisorScreen() {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Share" name="Export Share (%)" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Growth" name="YoY Growth (%)" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Share" name={t(lang, 'exportSharePct')} fill="#6366f1" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Growth" name={t(lang, 'yoyGrowthPct')} fill="#10b981" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </SpotlightCard>
       </div>
 
-      <AICommandPanel title="Methodology & Margin Assumptions" badge="STAT.UZ + GSP+ BENCHMARK">
+      <AICommandPanel title={t(lang, 'methodologyTitle')} badge="STAT.UZ + GSP+">
         {pickLang(lang, {
           en: data.disclaimer_en,
           uz: data.disclaimer_uz,
@@ -181,10 +181,10 @@ export function MarketAdvisorScreen() {
                   })}
                 </h3>
                 <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
-                  Margin band: {rec.assumed_margin_pct}
+                  {t(lang, 'marginBand')}: {rec.assumed_margin_pct}
                 </span>
               </div>
-              <Badge variant="emerald">Fit {rec.fit_score}/100</Badge>
+              <Badge variant="emerald">{t(lang, 'fitLabel')} {rec.fit_score}/100</Badge>
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">

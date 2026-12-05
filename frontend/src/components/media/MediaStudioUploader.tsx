@@ -8,6 +8,8 @@ import ReactCrop, {
   type PixelCrop,
 } from 'react-image-crop';
 import { toast } from 'sonner';
+import { useAppPreferences } from '../../context/AppPreferencesContext';
+import { t } from '../../i18n';
 import { Button, ModalDialog } from '../ui/primitives';
 
 interface MediaStudioUploaderProps {
@@ -47,6 +49,7 @@ export function MediaStudioUploader({
   onChange,
   maxImages = 8,
 }: MediaStudioUploaderProps) {
+  const { lang } = useAppPreferences();
   const [uppy] = useState(
     () =>
       new Uppy({
@@ -150,10 +153,10 @@ export function MediaStudioUploader({
       >
         <UploadCloud className="w-5 h-5 text-indigo-500" />
         <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-          Drop garment photos or fabric swatches (Uppy + Image Crop)
+          {t(lang, 'dropPhotosTitle')}
         </div>
         <div className="text-[11px] text-slate-400">
-          PNG, JPG, WebP or SVG up to 10 MB · Interactive 16:10 studio cropper
+          {t(lang, 'dropPhotosHint')}
         </div>
         <input
           ref={fileInputRef}
@@ -211,8 +214,8 @@ export function MediaStudioUploader({
             setCropIndex(null);
           }
         }}
-        title="Crop Studio Image (16:10)"
-        description="Adjust framing for product carousels and lookbook sliders."
+        title={t(lang, 'cropModalTitle')}
+        description={t(lang, 'cropModalDesc')}
         maxWidthClass="max-w-xl"
       >
         {cropSource && (
@@ -247,11 +250,11 @@ export function MediaStudioUploader({
                 }}
               >
                 <ImagePlus className="w-3.5 h-3.5" />
-                Use Full Image
+                {t(lang, 'useFullImage')}
               </Button>
               <Button type="button" variant="primary" onClick={handleApplyCrop}>
                 <CropIcon className="w-3.5 h-3.5" />
-                Apply Studio Crop
+                {t(lang, 'applyStudioCrop')}
               </Button>
             </div>
           </div>

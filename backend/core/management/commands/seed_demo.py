@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from html import escape as xml_escape
 from urllib.parse import quote
 from core.models import (
     AIInsight,
@@ -33,6 +34,9 @@ from core.services.engines import (
 
 
 def make_studio_visual(title: str, subtitle: str, badge: str, c1: str, c2: str, accent: str, mode: str = "garment") -> str:
+    safe_title = xml_escape(title)
+    safe_subtitle = xml_escape(subtitle)
+    safe_badge = xml_escape(badge)
     motif = ""
     if mode == "garment":
         motif = f"""
@@ -77,9 +81,9 @@ def make_studio_visual(title: str, subtitle: str, badge: str, c1: str, c2: str, 
       <circle cx="70" cy="300" r="120" fill="#ffffff" fill-opacity="0.05"/>
       {motif}
       <rect x="28" y="28" width="142" height="28" rx="14" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.24"/>
-      <text x="99" y="46" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.06em" text-anchor="middle">{badge}</text>
-      <text x="28" y="256" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="700">{title}</text>
-      <text x="28" y="284" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="500">{subtitle}</text>
+      <text x="99" y="46" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.06em" text-anchor="middle">{safe_badge}</text>
+      <text x="28" y="256" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="700">{safe_title}</text>
+      <text x="28" y="284" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="500">{safe_subtitle}</text>
       <text x="28" y="312" fill="{accent}" font-family="monospace" font-size="11" font-weight="600">NURAFSHON TRIKOTAJ STUDIO · NAMANGAN</text>
     </svg>"""
     return "data:image/svg+xml;utf8," + quote(svg)

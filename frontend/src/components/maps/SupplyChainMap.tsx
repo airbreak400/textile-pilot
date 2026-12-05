@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { useAppPreferences } from '../../context/AppPreferencesContext';
+import { t } from '../../i18n';
 import { cn } from '../../lib/utils';
 
 export interface GeoMapPoint {
@@ -22,8 +23,26 @@ const TONE_HEX: Record<NonNullable<GeoMapPoint['tone']>, string> = {
   rose: '#F43F5E',
 };
 
-const LIGHT_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
-const DARK_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const OSM_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      attribution: '© OpenStreetMap contributors',
+    },
+  },
+  layers: [
+    {
+      id: 'osm-tiles',
+      type: 'raster',
+      source: 'osm',
+      minzoom: 0,
+      maxzoom: 19,
+    },
+  ],
+};
 
 export function SupplyChainMap({
   origin,
@@ -36,7 +55,7 @@ export function SupplyChainMap({
   zoom?: number;
   heightClass?: string;
 }) {
-  const { theme } = useAppPreferences();
+  const { theme, lang } = useAppPreferences();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
 
@@ -45,10 +64,10 @@ export function SupplyChainMap({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: theme === 'dark' ? DARK_STYLE : LIGHT_STYLE,
+      style: OSM_STYLE,
       center: [origin.longitude, origin.latitude],
       zoom,
-      attributionControl: false,
+      attributionControl: { compact: true },
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -57,6 +76,7 @@ export function SupplyChainMap({
     const markers: maplibregl.Marker[] = [];
 
     map.on('load', () => {
+      map.resize();
       // Draw corridor lines from HQ to each partner / buyer
       const features = points.map((pt) => ({
         type: 'Feature' as const,
@@ -83,10 +103,10 @@ export function SupplyChainMap({
         type: 'line',
         source: 'corridors',
         paint: {
-          'line-color': theme === 'dark' ? '#818cf8' : '#4f46e5',
-          'line-width': 2,
+          'line-color': '#4f46e5',
+          'line-width': 2.5,
           'line-dasharray': [2, 2],
-          'line-opacity': 0.65,
+          'line-opacity': 0.8,
         },
       });
 
@@ -95,7 +115,7 @@ export function SupplyChainMap({
         const bounds = new maplibregl.LngLatBounds();
         bounds.extend([origin.longitude, origin.latitude]);
         points.forEach((pt) => bounds.extend([pt.longitude, pt.latitude]));
-        map.fitBounds(bounds, { padding: 54, maxZoom: 9.2, duration: 700 });
+        map.fitBounds(bounds, { padding: 54, maxZoom: 9.2, duration: 500 });
       }
     });
 
@@ -162,6 +182,8 @@ export function SupplyChainMap({
     <div
       className={cn(
         'relative w-full overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs dark:border-slate-800',
+        theme === 'dark' &&
+          '[&_.maplibregl-canvas]:invert [&_.maplibregl-canvas]:hue-rotate-180 [&_.maplibregl-canvas]:brightness-95 [&_.maplibregl-canvas]:contrast-90',
         heightClass
       )}
     >
@@ -169,11 +191,11 @@ export function SupplyChainMap({
       <div className="pointer-events-none absolute left-3 bottom-3 flex items-center gap-3 rounded-xl bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur-xs border border-slate-200/80 dark:bg-slate-900/90 dark:text-slate-200 dark:border-slate-800">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
-          Namangan HQ
+          {t(lang, 'mapLegendHq')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          Active Corridor
+          {t(lang, 'mapLegendCorridor')}
         </span>
       </div>
     </div>
