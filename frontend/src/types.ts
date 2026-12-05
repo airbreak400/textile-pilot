@@ -4,6 +4,9 @@ export type NavTab =
   | 'dashboard'
   | 'orders'
   | 'order_detail'
+  | 'crm'
+  | 'calendar'
+  | 'products'
   | 'workforce'
   | 'cash'
   | 'advisor'
@@ -13,6 +16,8 @@ export interface Factory {
   id: number;
   name: string;
   region: string;
+  latitude: number;
+  longitude: number;
   machines: { type: string; count: number }[];
   fabrics_handled: string[];
   monthly_capacity: number;
@@ -28,12 +33,22 @@ export interface Client {
   factory: number;
   name: string;
   country: string;
+  city: string;
   contact: string;
+  email: string;
+  phone: string;
+  company_tier: 'vip' | 'enterprise' | 'growth' | 'prospect';
   payment_terms_days: number;
+  annual_volume_usd: number;
+  latitude: number;
+  longitude: number;
+  avatar_color: string;
+  notes_html: string;
 }
 
 export interface Product {
   id: number;
+  sku: string;
   name: string;
   name_uz: string;
   category: string;
@@ -41,6 +56,13 @@ export interface Product {
   default_material_type: string;
   material_per_unit: number;
   estimated_material_unit_cost: number;
+  target_export_price: number;
+  gsm: number;
+  moq: number;
+  lead_time_days: number;
+  rich_description: string;
+  gallery: string[];
+  specs: Record<string, string>;
 }
 
 export interface Material {
@@ -345,6 +367,8 @@ export interface Listing {
   currency: string;
   location: string;
   distance_km: number;
+  latitude: number;
+  longitude: number;
   photos: string[];
   description: string;
   status: 'open' | 'reserved' | 'closed';
@@ -408,4 +432,61 @@ export interface ExchangeMatchesResponse {
     pitch_uz: string;
     pitch_ru?: string;
   }[];
+}
+
+export type DealStage = 'lead' | 'sample_sent' | 'negotiation' | 'contract' | 'won' | 'lost';
+
+export interface CrmDeal {
+  id: number;
+  factory: number;
+  client: number | null;
+  client_name?: string;
+  product: number | null;
+  product_name?: string;
+  product_name_uz?: string;
+  converted_order: number | null;
+  converted_order_number?: string;
+  title: string;
+  buyer_company: string;
+  buyer_country: string;
+  contact_person: string;
+  contact_email: string;
+  stage: DealStage;
+  priority: 'high' | 'medium' | 'low';
+  estimated_qty: number;
+  estimated_value_usd: number;
+  probability_pct: number;
+  expected_close_date: string;
+  next_action: string;
+  notes_html: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type AppointmentKind =
+  | 'buyer_call'
+  | 'factory_audit'
+  | 'sample_review'
+  | 'shipment'
+  | 'production_milestone';
+
+export interface Appointment {
+  id: number;
+  factory: number;
+  client: number | null;
+  client_name?: string;
+  deal: number | null;
+  deal_title?: string;
+  order: number | null;
+  order_number?: string;
+  title: string;
+  kind: AppointmentKind;
+  start_time: string;
+  end_time: string;
+  location: string;
+  attendees: string;
+  notes_html: string;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  created_at: string;
 }

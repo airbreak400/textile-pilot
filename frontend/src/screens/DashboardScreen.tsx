@@ -1,19 +1,52 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, Copy, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Briefcase,
+  Calendar,
+  Check,
+  Copy,
+  DollarSign,
+  Package,
+  RefreshCw,
+  Repeat,
+  Send,
+  TrendingUp,
+} from 'lucide-react';
+import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { toast } from 'sonner';
 import { api } from '../api';
+import {
+  AICommandPanel,
+  BorderBeam,
+  LiveMarquee,
+  NumberTicker,
+  SpotlightCard,
+} from '../components/ui/magic';
 import { Badge, Button } from '../components/ui/primitives';
 import { useAppPreferences } from '../context/AppPreferencesContext';
 import { pickLang, t } from '../i18n';
-import { formatUsd } from '../lib/utils';
+import { formatDateTimeLabel, formatUsd } from '../lib/utils';
 import type { DigestAction, NavTab } from '../types';
 
 const TAB_TO_PATH: Record<NavTab, string> = {
   dashboard: '/',
   orders: '/orders',
   order_detail: '/orders',
+  crm: '/crm',
+  calendar: '/calendar',
+  products: '/products',
   workforce: '/workforce',
   cash: '/cash',
   advisor: '/advisor',
@@ -30,6 +63,21 @@ export function DashboardScreen() {
     queryFn: () => api.getDigest(),
   });
 
+  const cashQuery = useQuery({
+    queryKey: ['cash'],
+    queryFn: () => api.getCash(),
+  });
+
+  const dealsQuery = useQuery({
+    queryKey: ['crm-deals'],
+    queryFn: api.getCrmDeals,
+  });
+
+  const appointmentsQuery = useQuery({
+    queryKey: ['appointments'],
+    queryFn: api.getAppointments,
+  });
+
   const digest = digestQuery.data;
 
   const handleCopyTelegram = () => {
@@ -41,7 +89,13 @@ export function DashboardScreen() {
     });
     navigator.clipboard.writeText(txt);
     setCopied(true);
-    toast.success(t(lang, 'copied'));
+    toast.success(
+      pickLang(lang, {
+        en: 'Telegram morning brief copied to clipboard',
+        uz: 'Telegram ertalabki xulosasi nusxalandi',
+        ru: 'Утренняя сводка для Telegram скопирована',
+      })
+    );
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -55,148 +109,356 @@ export function DashboardScreen() {
 
   if (digestQuery.isLoading || !digest) {
     return (
-      <div className="grid gap-4 sm:grid-cols-4 animate-pulse">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 rounded-xl bg-slate-100 dark:bg-slate-900" />
-        ))}
+      <div className="space-y-6">
+        <div className="h-10 rounded-xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />
+        <div className="grid gap-4 md:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-32 rounded-2xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse"
+            />
+          ))}
+        </div>
       </div>
     );
   }
 
   const { kpis } = digest;
+  const openDeals = (dealsQuery.data || []).filter((d) => d.stage !== 'lost');
+  const pipelineTotal = openDeals.reduce((acc, d) => acc + Number(d.estimated_value_usd || 0), 0);
+  const upcomingCalls = (appointmentsQuery.data || []).filter((a) => a.status === 'scheduled');
 
-  const stats = [
-    { path: '/orders', label: t(lang, 'kpiActiveOrders'), value: String(kpis.active_orders) },
+  const marqueeItems = [
+    <span key="m1" className="font-medium text-slate-700 dark:text-slate-300">
+      <strong className="text-rose-500">ORD-2026-101:</strong> {t(lang, 'marqueeOrd101')}
+    </span>,
+    <span key="m2" className="font-medium text-slate-700 dark:text-slate-300">
+      <strong className="text-indigo-500">{t(lang, 'marqueeCrmPrefix')}</strong> {openDeals.length}{' '}
+      {t(lang, 'activeDeals')} ({formatUsd(pipelineTotal)})
+    </span>,
+    <span key="m3" className="font-medium text-slate-700 dark:text-slate-300">
+      <strong className="text-emerald-500">GSP+:</strong> {t(lang, 'marqueeGsp')}
+    </span>,
+    <span key="m4" className="font-medium text-slate-700 dark:text-slate-300">
+      <strong className="text-amber-500">{t(lang, 'workforceTitle')}:</strong>{' '}
+      {t(lang, 'marqueeWorkforce')}
+    </span>,
+  ];
+
+  const kpiCards = [
+    {
+      path: '/orders',
+      label: t(lang, 'kpiActiveOrders'),
+      num: kpis.active_orders,
+      prefix: '',
+      icon: Package,
+      badge: `${kpis.medium_risk_orders} ${t(lang, 'tightBuffer')}`,
+      badgeVariant: 'indigo' as const,
+      spotlight: 'rgba(99, 102, 241, 0.16)',
+    },
     {
       path: '/orders',
       label: t(lang, 'kpiHighRisk'),
-      value: String(kpis.high_risk_orders),
-      alert: kpis.high_risk_orders > 0,
+      num: kpis.high_risk_orders,
+      prefix: '',
+      icon: AlertTriangle,
+      badge: t(lang, 'actionNeeded'),
+      badgeVariant: 'rose' as const,
+      tone: 'text-rose-600 dark:text-rose-400',
+      spotlight: 'rgba(244, 63, 94, 0.16)',
     },
     {
       path: '/cash',
       label: t(lang, 'kpiOverdueCash'),
-      value: formatUsd(kpis.overdue_receivables),
+      num: kpis.overdue_receivables,
+      prefix: '$',
+      icon: DollarSign,
+      badge: `+$${kpis.inflow_30d.toLocaleString()} ${t(lang, 'inflow30dShort')}`,
+      badgeVariant: 'amber' as const,
+      spotlight: 'rgba(245, 158, 11, 0.15)',
     },
     {
-      path: '/exchange',
-      label: t(lang, 'kpiExchangeMatches'),
-      value: String(kpis.exchange_matches_count),
+      path: '/crm',
+      label: t(lang, 'kpiCrmPipeline'),
+      num: pipelineTotal,
+      prefix: '$',
+      icon: Briefcase,
+      badge: `${openDeals.length} ${t(lang, 'activeDeals')}`,
+      badgeVariant: 'emerald' as const,
+      spotlight: 'rgba(16, 185, 129, 0.16)',
     },
   ];
 
   return (
-    <div className="space-y-10 min-w-0">
-      {/* Minimalist KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s) => (
-          <button
-            key={s.label}
-            onClick={() => navigate(s.path)}
-            className="text-left rounded-xl border border-slate-200/80 p-4 hover:border-slate-300 transition cursor-pointer dark:border-slate-800 dark:hover:border-slate-700"
-          >
-            <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
-            <div
-              className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono ${
-                s.alert ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
-              }`}
+    <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
+      {/* Live B2B & Floor Pulse Marquee */}
+      <LiveMarquee items={marqueeItems} />
+
+      {/* Bento Hero KPIs with MagicUI NumberTicker */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpiCards.map((card, i) => {
+          const Icon = card.icon;
+          return (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05, duration: 0.3 }}
             >
-              {s.value}
-            </div>
-          </button>
-        ))}
+              <SpotlightCard
+                onClick={() => navigate(card.path)}
+                spotlightColor={card.spotlight}
+                className="h-full flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {card.label}
+                  </span>
+                  <div className="rounded-xl bg-slate-100 p-2 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <div
+                    className={`text-3xl font-extrabold tracking-tight ${
+                      card.tone || 'text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    <NumberTicker value={card.num} prefix={card.prefix} />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <Badge variant={card.badgeVariant}>{card.badge}</Badge>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                  </div>
+                </div>
+              </SpotlightCard>
+            </motion.div>
+          );
+        })}
       </div>
 
-      {/* Priorities + Morning Brief */}
-      <div className="grid gap-8 lg:grid-cols-12 min-w-0">
-        <section className="lg:col-span-7 min-w-0 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              {t(lang, 'topThreeTitle')}
-            </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => api.getDigest(true).then(() => digestQuery.refetch())}
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              {t(lang, 'sync')}
-            </Button>
-          </div>
-
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 dark:divide-slate-800/80 dark:border-slate-800">
-            {digest.top_actions.map((act) => (
-              <div
-                key={act.priority}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      {/* Main Control Tower Bento Grid */}
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
+        {/* Left 7 cols: Top 3 Executive Priorities + 30d Cash Pulse Chart */}
+        <div className="lg:col-span-7 min-w-0 space-y-6">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  {t(lang, 'topThreeTitle')}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t(lang, 'topThreeSubtitle')}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => api.getDigest(true).then(() => digestQuery.refetch())}
               >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        act.severity === 'critical'
-                          ? 'rose'
-                          : act.severity === 'high'
-                          ? 'amber'
-                          : 'indigo'
-                      }
-                    >
-                      #{act.priority}
-                    </Badge>
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {pickLang(lang, {
-                        en: act.title_en,
-                        uz: act.title_uz,
-                        ru: act.title_ru,
-                      })}
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {pickLang(lang, {
-                      en: act.detail_en,
-                      uz: act.detail_uz,
-                      ru: act.detail_ru,
-                    })}
+                <RefreshCw className="w-3.5 h-3.5" />
+                {t(lang, 'sync')}
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              {digest.top_actions.map((act, idx) => {
+                const isFirst = idx === 0;
+                return (
+                  <motion.div
+                    key={act.priority}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.06 }}
+                    className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0D1324]"
+                  >
+                    {isFirst && <BorderBeam />}
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={
+                              act.severity === 'critical'
+                                ? 'rose'
+                                : act.severity === 'high'
+                                ? 'amber'
+                                : 'indigo'
+                            }
+                          >
+                            #{act.priority} · {act.category}
+                          </Badge>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {pickLang(lang, {
+                            en: act.title_en,
+                            uz: act.title_uz,
+                            ru: act.title_ru,
+                          })}
+                        </h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                          {pickLang(lang, {
+                            en: act.detail_en,
+                            uz: act.detail_uz,
+                            ru: act.detail_ru,
+                          })}
+                        </p>
+                      </div>
+                      <Button
+                        variant={isFirst ? 'primary' : 'outline'}
+                        size="md"
+                        onClick={() => handleActionClick(act)}
+                        className="shrink-0"
+                      >
+                        {pickLang(lang, {
+                          en: act.cta_en,
+                          uz: act.cta_uz,
+                          ru: act.cta_ru,
+                        })}
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Recharts 30-Day Cashflow & Liquidity Pulse */}
+          {cashQuery.data && (
+            <SpotlightCard className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-indigo-500" />
+                    {t(lang, 'cashPulseTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t(lang, 'cashPulseSubtitle')}
                   </p>
                 </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleActionClick(act)}
-                  className="shrink-0 self-start sm:self-center"
-                >
-                  {pickLang(lang, {
-                    en: act.cta_en,
-                    uz: act.cta_uz,
-                    ru: act.cta_ru,
-                  })}
-                  <ArrowRight className="w-3.5 h-3.5" />
+                <Button variant="ghost" size="sm" onClick={() => navigate('/cash')}>
+                  {t(lang, 'openCash')} <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={cashQuery.data.cashflow_30d_chart}
+                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="inflowGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="outflowGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: 12,
+                        border: '1px solid rgba(148,163,184,0.25)',
+                        background: '#0f172a',
+                        color: '#f8fafc',
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="inflow"
+                      name={t(lang, 'inflowLabel')}
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      fill="url(#inflowGrad)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="outflow"
+                      name={t(lang, 'outflowLabel')}
+                      stroke="#6366f1"
+                      strokeWidth={2}
+                      fill="url(#outflowGrad)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </SpotlightCard>
+          )}
+        </div>
 
-        <section className="lg:col-span-5 min-w-0 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              {t(lang, 'telegramDigest')}
-            </h2>
-            <Button variant="secondary" size="sm" onClick={handleCopyTelegram}>
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? t(lang, 'copied') : t(lang, 'copyTelegram')}
-            </Button>
-          </div>
+        {/* Right 5 cols: Dark AI Telegram Brief + Exchange Shortcut + Upcoming Buyer Schedule */}
+        <div className="lg:col-span-5 min-w-0 space-y-6">
+          <AICommandPanel
+            title={t(lang, 'telegramDigest')}
+            badge={t(lang, 'aiMorningBriefBadge')}
+            actions={
+              <Button variant="primary" size="sm" onClick={handleCopyTelegram}>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? t(lang, 'copied') : t(lang, 'copyTelegram')}
+              </Button>
+            }
+          >
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 font-mono text-[12px] text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
+              {pickLang(lang, {
+                en: digest.telegram_text_en,
+                uz: digest.telegram_text_uz,
+                ru: digest.telegram_text_ru,
+              })}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <Send className="w-3 h-3 text-indigo-400" />
+                {t(lang, 'readyForFloorManagers')}
+              </span>
+              <button
+                onClick={() => navigate('/exchange')}
+                className="text-indigo-300 hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Repeat className="w-3 h-3" />
+                {kpis.exchange_matches_count} {t(lang, 'kpiExchangeMatches')}
+              </button>
+            </div>
+          </AICommandPanel>
 
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 font-mono text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
-            {pickLang(lang, {
-              en: digest.telegram_text_en,
-              uz: digest.telegram_text_uz,
-              ru: digest.telegram_text_ru,
-            })}
-          </div>
-        </section>
+          {/* Upcoming Buyer & Floor Schedule Preview */}
+          <SpotlightCard className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-indigo-500" />
+                {t(lang, 'upcomingScheduleTitle')}
+              </h3>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/calendar')}>
+                {t(lang, 'openCalendar')} <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {upcomingCalls.slice(0, 4).map((apt) => (
+                <div
+                  key={apt.id}
+                  onClick={() => navigate('/calendar')}
+                  className="py-2.5 flex items-start justify-between gap-3 cursor-pointer hover:opacity-80"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {apt.title}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {apt.location}
+                    </div>
+                  </div>
+                  <Badge variant="indigo" className="shrink-0">
+                    {formatDateTimeLabel(apt.start_time)}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </SpotlightCard>
+        </div>
       </div>
     </div>
   );
