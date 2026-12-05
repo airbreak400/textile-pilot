@@ -285,9 +285,8 @@ export function DashboardScreen() {
                                 : 'indigo'
                             }
                           >
-                            #{act.priority} · {act.category.toUpperCase()}
+                            #{act.priority} · {act.category}
                           </Badge>
-                          {isFirst && <Badge variant="indigo">{t(lang, 'priorityCheckpoint')}</Badge>}
                         </div>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                           {pickLang(lang, {

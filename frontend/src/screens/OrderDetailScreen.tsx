@@ -264,7 +264,7 @@ export function OrderDetailScreen() {
                     disabled={reserveMutation.isPending}
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    {t(lang, 'reserveAndUnblock')} ({cand.recommended_qty} {cand.unit} · {formatUsd(cand.estimated_cost)})
+                    {t(lang, 'reserveAndUnblock')} · {formatUsd(cand.estimated_cost)}
                   </Button>
                 </div>
               ))}
