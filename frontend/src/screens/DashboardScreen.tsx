@@ -1,17 +1,12 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
   Briefcase,
   Calendar,
-  Check,
-  Copy,
   DollarSign,
   Package,
   RefreshCw,
-  Repeat,
-  Send,
   TrendingUp,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -25,10 +20,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { toast } from 'sonner';
 import { api } from '../api';
 import {
-  AICommandPanel,
   BorderBeam,
   LiveMarquee,
   NumberTicker,
@@ -56,7 +49,6 @@ const TAB_TO_PATH: Record<NavTab, string> = {
 export function DashboardScreen() {
   const navigate = useNavigate();
   const { lang } = useAppPreferences();
-  const [copied, setCopied] = useState(false);
 
   const digestQuery = useQuery({
     queryKey: ['digest'],
@@ -79,25 +71,6 @@ export function DashboardScreen() {
   });
 
   const digest = digestQuery.data;
-
-  const handleCopyTelegram = () => {
-    if (!digest) return;
-    const txt = pickLang(lang, {
-      en: digest.telegram_text_en,
-      uz: digest.telegram_text_uz,
-      ru: digest.telegram_text_ru,
-    });
-    navigator.clipboard.writeText(txt);
-    setCopied(true);
-    toast.success(
-      pickLang(lang, {
-        en: 'Telegram morning brief copied to clipboard',
-        uz: 'Telegram ertalabki xulosasi nusxalandi',
-        ru: 'Утренняя сводка для Telegram скопирована',
-      })
-    );
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleActionClick = (act: DigestAction) => {
     if (act.order_id) {
@@ -391,40 +364,8 @@ export function DashboardScreen() {
           )}
         </div>
 
-        {/* Right 5 cols: Dark AI Telegram Brief + Exchange Shortcut + Upcoming Buyer Schedule */}
+        {/* Right 5 cols: Upcoming Buyer Schedule */}
         <div className="lg:col-span-5 min-w-0 space-y-6">
-          <AICommandPanel
-            title={t(lang, 'telegramDigest')}
-            badge={t(lang, 'aiMorningBriefBadge')}
-            actions={
-              <Button variant="primary" size="sm" onClick={handleCopyTelegram}>
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? t(lang, 'copied') : t(lang, 'copyTelegram')}
-              </Button>
-            }
-          >
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 font-mono text-[12px] text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
-              {pickLang(lang, {
-                en: digest.telegram_text_en,
-                uz: digest.telegram_text_uz,
-                ru: digest.telegram_text_ru,
-              })}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <Send className="w-3 h-3 text-indigo-400" />
-                {t(lang, 'readyForFloorManagers')}
-              </span>
-              <button
-                onClick={() => navigate('/exchange')}
-                className="text-indigo-300 hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Repeat className="w-3 h-3" />
-                {kpis.exchange_matches_count} {t(lang, 'kpiExchangeMatches')}
-              </button>
-            </div>
-          </AICommandPanel>
-
           {/* Upcoming Buyer & Floor Schedule Preview */}
           <SpotlightCard className="space-y-3">
             <div className="flex items-center justify-between">

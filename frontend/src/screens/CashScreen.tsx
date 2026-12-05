@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { api } from '../api';
 import { DataTable } from '../components/data-table/DataTable';
-import { AICommandPanel, NumberTicker, SpotlightCard } from '../components/ui/magic';
+import { NumberTicker, SpotlightCard } from '../components/ui/magic';
 import {
   Badge,
   Button,
@@ -215,9 +215,9 @@ export function CashScreen() {
         </SpotlightCard>
       </div>
 
-      {/* Overdue Invoices + AI Brief */}
+      {/* 30d Cashflow Chart + Overdue Invoices */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className={data.overdue_invoices.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}>
           <SpotlightCard className="h-full space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               {t(lang, 'cashChartTitle')}
@@ -256,17 +256,9 @@ export function CashScreen() {
           </SpotlightCard>
         </div>
 
-        <div className="lg:col-span-5 space-y-4">
-          <AICommandPanel title={t(lang, 'aiCashTitle')} badge={t(lang, 'aiCashBadge')}>
-            {pickLang(lang, {
-              en: data.ai_summary.en,
-              uz: data.ai_summary.uz,
-              ru: data.ai_summary.ru,
-            })}
-          </AICommandPanel>
-
-          {data.overdue_invoices.length > 0 && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-500/30 dark:bg-rose-950/20 space-y-2.5">
+        {data.overdue_invoices.length > 0 && (
+          <div className="lg:col-span-5">
+            <div className="h-full rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-500/30 dark:bg-rose-950/20 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase text-rose-600 dark:text-rose-400">
                 <AlertCircle className="w-4 h-4" />
                 {t(lang, 'overdueInvoices')} ({data.overdue_invoices.length})
@@ -297,8 +289,8 @@ export function CashScreen() {
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Order Unit Economics DataTable */}
